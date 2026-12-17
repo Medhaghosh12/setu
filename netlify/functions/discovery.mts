@@ -1,0 +1,86 @@
+import { googleProvider, MapsFailure } from "../../lib/discovery/google.mts";
+import { discover } from "../../lib/discovery/engine.mts";
+import { suggestDirectory } from "../../lib/discovery/directory.mts";
+import { plans, SearchFailure } from "../../lib/discovery/types.ts";
+
+export const config = {
+  path: "/api/discovery",
+  rateLimit: { windowLimit: 45, windowSize: 60, aggregateBy: ["ip", "domain"] },
+};
+const reply = (data: unknown, status = 200) =>
+  Response.json(data, {
+    status,
+    headers: { "Cache-Control": "private, no-store" },
+  });
+export default async function discovery(request: Request) {
+  if (request.method === "GET")
+    return reply({ maps: Boolean(process.env.GOOGLE_MAPS_API_KEY?.trim()) });
+  if (request.method !== "POST") return reply({ error: "method" }, 405);
+  if (!request.headers.get("content-type")?.startsWith("application/json"))
+    return reply({ error: "invalid" }, 415);
+  if (request.headers.get("sec-fetch-site") === "cross-site")
+    return reply({ error: "invalid" }, 403);
+  let data;
+  try {
+    if (Number(request.headers.get("content-length")) > 2048)
+      return reply({ error: "invalid" }, 413);
+    const body = await request.text();
+    if (body.length > 2048) return reply({ error: "invalid" }, 413);
+    data = JSON.parse(body);
+  } catch {
+    return reply({ error: "invalid" }, 400);
+  }
+  if (
+    !data ||
+    typeof data !== "object" ||
+    Object.keys(data).some(
+      (k) =>
+        !["action", "location", "plan", "preference", "directoryOnly"].includes(
+          k,
+        ),
+    )
+  )
+    return reply({ error: "invalid" }, 400);
+  const {
+    action,
+    location,
+    plan = "",
+    preference = "",
+    directoryOnly = false,
+  } = data;
+  if (
+    !["suggest", "search"].includes(action) ||
+    typeof location !== "string" ||
+    location.trim().length < 3 ||
+    location.length > 150 ||
+    typeof directoryOnly !== "boolean" ||
+    !(plan === "" || plans.includes(plan)) ||
+    !["", "Government / charitable first", "Private first"].includes(preference)
+  )
+    return reply({ error: "invalid" }, 400);
+  const key = process.env.GOOGLE_MAPS_API_KEY?.trim();
+  const provider =
+    key && !directoryOnly ? googleProvider(key, request.signal) : undefined;
+  try {
+    if (action === "suggest") {
+      const options = provider
+        ? await provider.suggest(location.trim())
+        : await suggestDirectory(location.trim());
+      return reply({ source: provider ? "google" : "directory", options });
+    }
+    return reply(
+      await discover({ location: location.trim(), plan, preference }, provider),
+    );
+  } catch (e) {
+    if (e instanceof MapsFailure)
+      return reply({ error: e.code, service: e.service, reason: e.reason }, 503);
+    const code =
+      e instanceof SearchFailure ? e.code : provider ? "provider" : "directory";
+    return reply(
+      { error: code },
+      ["ambiguous", "location", "address_required", "india"].includes(code)
+        ? 422
+        : 503,
+    );
+  }
+}

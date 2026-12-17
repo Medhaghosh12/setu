@@ -1,0 +1,194 @@
+.discovery-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.45fr);
+  align-items: start;
+  gap: 6vw;
+  padding-block: clamp(30px, 3.4vw, 78px);
+}
+.location-summary {
+  display: grid;
+  gap: 20px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.location-summary h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: clamp(26px, 2.2vw, 42px);
+}
+.location-summary svg,
+.source-line svg {
+  flex: none;
+}
+.totals {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: var(--color-lilac);
+  padding: 12px 20px;
+  font-weight: 600;
+  border-left: 4px solid var(--color-purple);
+}
+.coverage-note {
+  border-top: 1px solid var(--color-line);
+  padding-top: 16px;
+}
+.coverage-note p {
+  margin-top: 6px;
+}
+.hospital-list {
+  min-width: 0;
+}
+.facility-row {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: clamp(16px, 2.4vw, 48px);
+  border-top: 1px solid #c9bbd9;
+  padding: 26px 0 18px;
+  scroll-margin-bottom: 150px;
+}
+.ordinal {
+  font-size: clamp(27px, 2.5vw, 50px);
+  color: var(--color-purple);
+}
+.facility-data {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+.facility-data h2 {
+  font-size: clamp(24px, 2.05vw, 43px);
+  text-wrap: pretty;
+}
+.facility-data p {
+  color: #514660;
+  line-height: 1.45;
+  max-width: 70ch;
+}
+.row-actions,
+.source-line,
+.drive {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.row-actions {
+  gap: clamp(16px, 3vw, 60px);
+  flex-wrap: wrap;
+}
+.row-actions .text-link {
+  min-height: 44px;
+}
+.evidence,
+.facility-data p.evidence {
+  color: var(--color-deep);
+  background: var(--color-lavender);
+  width: fit-content;
+  padding: 7px 12px;
+  font-weight: 600;
+  font-size: 15px;
+}
+.source-line {
+  font-size: 14px;
+  color: var(--color-muted);
+  padding: 18px 0;
+  border-top: 1px solid var(--color-line);
+}
+.discover dialog {
+  width: min(620px, 92vw);
+  overflow-wrap: anywhere;
+}
+.discover dialog:has(table) {
+  width: min(940px, 94vw);
+}
+.discover dialog h3 {
+  font-size: 22px;
+}
+.questions {
+  list-style: disc;
+  margin-left: 20px;
+}
+.questions li + li {
+  margin-top: 6px;
+}
+@media (max-width: 900px) {
+  .discovery-layout {
+    grid-template-columns: 100%;
+    gap: 24px;
+  }
+  .location-summary {
+    gap: 12px;
+  }
+  .location-summary h2 {
+    font-size: 26px;
+  }
+  .totals {
+    padding: 6px 16px;
+  }
+  .location-summary p {
+    font-size: 15px;
+  }
+}
+@media (max-width: 520px) {
+  .facility-row {
+    gap: 10px;
+    padding-block: 20px;
+  }
+  .ordinal {
+    font-size: 20px;
+  }
+  .facility-data h2 {
+    font-size: 22px;
+  }
+  .facility-data .eyebrow {
+    font-size: 11px;
+  }
+  .row-actions {
+    gap: 0 14px;
+  }
+  .row-actions label {
+    font-size: 14px;
+  }
+  .discover .compare-actions .btn {
+    width: auto;
+  }
+}
+@media (max-width: 900px) {
+  .discovery-layout {
+    padding-block: 16px;
+  }
+  .location-summary {
+    gap: 8px;
+  }
+  .location-summary .coverage-note {
+    padding-top: 8px;
+  }
+  .location-summary .coverage-note p {
+    display: inline;
+    margin-left: 0.5em;
+  }
+  .location-summary h2 {
+    font-size: 23px;
+  }
+  .discover .intro {
+    gap: 8px;
+    padding-block: 20px;
+  }
+  .discover .intro p {
+    font-size: 16px;
+  }
+  .discover .totals {
+    padding-block: 4px;
+  }
+  .discover .totals strong {
+    font-size: 25px;
+  }
+  .facility-row {
+    scroll-margin-bottom: 160px;
+  }
+  .discover .compare-actions.choosing {
+    padding-bottom: 44px;
+  }
+}

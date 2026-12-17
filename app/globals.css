@@ -1,0 +1,472 @@
+@import "tailwindcss" source(none);
+@source "../components";
+@source "../app";
+@theme {
+  --color-deep: #38265c;
+  --color-purple: #5a36a0;
+  --color-cream: #fffdf8;
+  --color-lavender: #f4efff;
+  --color-lilac: #e8deff;
+  --color-green: #a6d865;
+  --color-mint: #e5f4d6;
+  --color-peach: #f8c6ac;
+  --color-danger: #a92727;
+  --color-dangerbg: #fdeae5;
+  --color-muted: #635b70;
+  --color-line: #ddd4e8;
+  --color-ink: #302445;
+  --color-forest: #245b3c;
+}
+:root {
+  --pad: max(24px, 4.75vw);
+  --section: max(48px, 6vw);
+}
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 12px;
+}
+body {
+  margin: 0;
+  background: var(--color-cream);
+  color: var(--color-deep);
+  font:
+    400 17px/1.4 "DM Sans Variable",
+    sans-serif;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+main {
+  flex: 1;
+}
+button,
+a,
+summary,
+select {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+:focus-visible {
+  outline: 3px solid #2473c8;
+  outline-offset: 4px;
+}
+h1,
+h2,
+h3,
+.brand,
+.display {
+  font:
+    600 clamp(32px, 3.33vw, 48px)/1.12 "Outfit Variable",
+    sans-serif;
+}
+h3 {
+  font-size: 30px;
+}
+.eyebrow {
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.105em;
+  color: var(--color-purple);
+  text-transform: uppercase;
+}
+.wrap {
+  width: 100%;
+  padding: var(--pad);
+}
+.skip {
+  position: absolute;
+  left: -1000px;
+  background: white;
+  padding: 16px;
+  z-index: 20;
+}
+.skip:focus {
+  left: 16px;
+  top: 8px;
+}
+.lavender {
+  background: var(--color-lavender);
+}
+.lilac {
+  background: var(--color-lilac);
+}
+.mint {
+  background: var(--color-mint);
+}
+.peach {
+  background: var(--color-peach);
+}
+.btn,
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-align: center;
+}
+.btn {
+  background: var(--color-purple);
+  color: white;
+  min-height: 56px;
+  border: 1px solid transparent;
+  border-radius: 100px;
+  padding: 12px 22px;
+  font-weight: 700;
+  font-size: 16px;
+  line-height: 1.35;
+  transition:
+    background 0.18s,
+    transform 0.18s;
+  max-width: 100%;
+}
+.btn:not(:disabled):hover {
+  background: #472a80;
+  transform: translateY(-2px);
+}
+.btn:active {
+  transform: none;
+}
+.btn.outline-btn {
+  color: var(--color-purple);
+  background: white;
+  border-color: var(--color-purple);
+}
+.btn.outline-btn:not(:disabled):hover {
+  background: var(--color-lavender);
+}
+.icon {
+  min-height: 44px;
+  min-width: 44px;
+  border-radius: 50%;
+}
+.icon:hover {
+  background: var(--color-lavender);
+}
+.nav,
+.brand,
+nav,
+.account,
+.account button,
+.warning .wrap,
+.links {
+  display: flex;
+  align-items: center;
+}
+header {
+  position: relative;
+  z-index: 5;
+}
+.nav,
+.warning .wrap {
+  justify-content: space-between;
+  gap: 20px;
+}
+.nav {
+  padding: clamp(14px, 1.35vw, 24px) var(--pad);
+}
+.brand {
+  font-size: 42px;
+  letter-spacing: -0.035em;
+  gap: 4px;
+  margin-left: -0.15em;
+}
+.ribbons {
+  position: relative;
+  width: 48px;
+  height: 48px;
+}
+.ribbons img {
+  position: absolute;
+  inset: 21.01% 33.79% 14.42% 15.63%;
+  width: 50.58%;
+  height: 64.57%;
+}
+.ribbons img + img {
+  left: 33.79%;
+}
+nav {
+  gap: clamp(16px, 2.35vw, 50px);
+  font-size: 16px;
+  font-weight: 600;
+}
+nav a:hover,
+.links :is(button, a):hover,
+.text-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.urgent-link {
+  color: var(--color-danger);
+  font-weight: bold;
+}
+.account {
+  gap: 12px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.account button {
+  gap: 4px;
+  height: 44px;
+}
+.account .btn {
+  width: clamp(135px, 11vw, 200px);
+  min-height: 48px;
+}
+.hamburger,
+.mobile-urgent {
+  display: none;
+}
+@media (max-width: 980px) {
+  .mobile-urgent {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    color: var(--color-danger);
+    font-weight: 700;
+    font-size: 14px;
+    margin-inline: 6px;
+  }
+  .mobile-urgent + .account button {
+    display: none;
+  }
+}
+@media (max-width: 370px) {
+  .mobile-urgent + .account {
+    display: none;
+  }
+}
+.warning-text {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 500;
+}
+.warning-text svg {
+  flex: none;
+}
+.warning {
+  color: var(--color-danger);
+  background: var(--color-dangerbg);
+  font-size: 16px;
+}
+.warning .wrap {
+  padding: 10px var(--pad);
+}
+.btn.danger {
+  background: var(--color-danger);
+  width: clamp(135px, 11vw, 200px);
+  min-height: 44px;
+  padding: 8px;
+  flex: none;
+}
+.btn.danger:hover {
+  background: #8c1d1d;
+}
+footer {
+  background: var(--color-deep);
+  color: white;
+  font-size: 15px;
+}
+footer .wrap {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  align-items: center;
+}
+footer h2 {
+  font-size: clamp(32px, 3.055vw, 44px);
+  margin-bottom: 12px;
+}
+footer small {
+  display: block;
+  font-size: 14px;
+  margin-top: 10px;
+}
+.links {
+  gap: 10px;
+  flex-wrap: wrap;
+  font-weight: 500;
+}
+dialog {
+  margin: auto;
+  padding: 0;
+  color: var(--color-deep);
+  border-radius: 24px;
+  width: min(510px, 92vw);
+  max-height: 88dvh;
+}
+dialog > .stack {
+  padding: 28px;
+}
+dialog::backdrop {
+  background: #21143970;
+}
+dialog h2 {
+  font-size: 28px;
+}
+@media (max-width: 1160px) {
+  .account {
+    width: auto;
+  }
+  .account .btn {
+    width: 140px;
+  }
+  .brand {
+    width: auto;
+  }
+  .nav {
+    padding: 16px var(--pad);
+  }
+}
+@media (max-width: 980px) {
+  .nav {
+    gap: 12px;
+    padding: 14px var(--pad);
+  }
+  .brand {
+    font-size: 34px;
+    gap: 4px;
+    margin-right: auto;
+  }
+  .ribbons {
+    width: 40px;
+    height: 40px;
+  }
+  .hamburger {
+    display: flex;
+  }
+  .account .btn {
+    font-size: 15px;
+    min-height: 44px;
+    width: 110px;
+  }
+  nav {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    background: var(--color-cream);
+    padding: 12px 24px 24px;
+    box-shadow: 0 16px 24px #38265c17;
+  }
+  nav.open {
+    display: grid;
+    gap: 0;
+  }
+  nav a {
+    padding-block: 14px;
+    border-top: 1px solid var(--color-line);
+  }
+  footer .wrap {
+    grid-template-columns: 1fr;
+    padding-block: 40px;
+  }
+  .warning {
+    font-size: 14px;
+  }
+  .btn.danger {
+    width: 120px;
+    min-height: 46px;
+  }
+}
+@media (max-width: 600px) {
+  :root {
+    --pad: 20px;
+    --section: 20px;
+  }
+  body {
+    font-size: 16px;
+  }
+  .nav {
+    gap: 5px;
+    padding: 12px 14px;
+  }
+  .account {
+    gap: 6px;
+  }
+  .account button {
+    font-size: 12px;
+    gap: 1px;
+  }
+  .account .btn {
+    width: 82px;
+    padding: 8px;
+    font-size: 14px;
+  }
+  .brand {
+    font-size: 30px;
+    gap: 2px;
+  }
+  .ribbons {
+    width: 34px;
+    height: 34px;
+  }
+  .warning .wrap {
+    padding: 12px 18px;
+    gap: 10px;
+  }
+  .warning {
+    font-size: 13px;
+  }
+  .warning-text svg,
+  .account button svg:first-child {
+    display: none;
+  }
+  .btn.danger {
+    font-size: 14px;
+    width: 90px;
+    padding: 8px;
+  }
+  .btn {
+    min-height: 52px;
+    padding-inline: 14px;
+  }
+  .links {
+    gap: 7px;
+    font-size: 14px;
+  }
+  .links > * {
+    padding-block: 8px;
+  }
+  footer small {
+    font-size: 12px;
+  }
+  dialog > .stack {
+    padding: 20px;
+  }
+}
+h1,
+h2,
+h3 {
+  letter-spacing: -0.022em;
+  text-wrap: balance;
+}
+nav a {
+  padding-block: 10px;
+}
+footer :focus-visible {
+  outline-color: var(--color-green);
+}
+footer .links :is(a, button) {
+  padding-block: 8px;
+}
+@media (max-width: 360px) {
+  .account button {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}

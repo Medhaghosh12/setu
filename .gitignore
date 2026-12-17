@@ -1,0 +1,66 @@
+# Dependencies and local tooling
+node_modules/
+.tools/
+.npm/
+.pnpm-store/
+.cache/
+.turbo/
+.next/
+.netlify/
+.vercel/
+out/
+dist/
+build/
+*.tsbuildinfo
+next-env.d.ts
+/public/art/web/
+
+# Environment, authentication and signing material
+.env*
+!/.env.example
+.npmrc
+.netrc
+.aws/
+.ssh/
+secrets/
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+credentials*.json
+service-account*.json
+service_account*.json
+*-service-account.json
+*serviceAccount*.json
+secrets*.json
+*.secret
+*-firebase-adminsdk-*.json
+client_secret*.json
+
+# Local data and imports. Only contact-free research snapshots belong in Git.
+/research/insurance/directory.csv
+SETU_Hospital_Directory*.csv
+*.local.csv
+uploads/
+recordings/
+transcripts/
+*.sqlite*
+*.db
+*.zip
+
+# Tests, logs and browser state
+test-results/
+playwright-report/
+blob-report/
+playwright/.auth/
+coverage/
+*.log
+
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.swp

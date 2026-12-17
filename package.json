@@ -1,0 +1,48 @@
+{
+  "name": "setu",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "directory:build": "node scripts/build-insurance.mjs",
+    "directory:lookup": "node scripts/lookup-insurance.mjs",
+    "discovery:test": "node --test tests/discovery.mts",
+    "directory:test": "node --test tests/insurance.mts",
+    "predev": "node scripts/illustrations.mjs",
+    "dev": "node scripts/serve.mjs --dev",
+    "prebuild": "node scripts/illustrations.mjs",
+    "build": "next build",
+    "postbuild": "node scripts/export-segments.mjs",
+    "start": "node scripts/serve.mjs",
+    "check": "tsc --noEmit",
+    "test": "playwright test"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@fontsource-variable/dm-sans": "^5",
+    "@fontsource-variable/outfit": "^5",
+    "gsap": "^3.15.1",
+    "idb": "^8",
+    "lucide-react": "latest",
+    "motion": "^15.0.3",
+    "next": "^16",
+    "react": "^19",
+    "react-dom": "^19",
+    "sharp": "^0.35.6"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1",
+    "@tailwindcss/postcss": "^4",
+    "@types/node": "^24",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "csv-parse": "^7.0.3",
+    "csv-stringify": "^6.9.0",
+    "prettier": "^3.10.3",
+    "sirv": "^3.0.2",
+    "sirv-cli": "^3.0.1",
+    "tailwindcss": "^4",
+    "typescript": "^5"
+  }
+}
