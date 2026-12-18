@@ -3,9 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "voice:rehearse": "node scripts/voice-rehearsal.mts",
     "directory:build": "node scripts/build-insurance.mjs",
     "directory:lookup": "node scripts/lookup-insurance.mjs",
     "discovery:test": "node --test tests/discovery.mts",
+    "test:backend": "node --test tests/*.mts",
     "directory:test": "node --test tests/insurance.mts",
     "predev": "node scripts/illustrations.mjs",
     "dev": "node scripts/serve.mjs --dev",
@@ -22,6 +24,9 @@
   "dependencies": {
     "@fontsource-variable/dm-sans": "^5",
     "@fontsource-variable/outfit": "^5",
+    "@netlify/database": "^2.0.4",
+    "@netlify/functions": "^7.0.0",
+    "@netlify/identity": "^2.0.1",
     "gsap": "^3.15.1",
     "idb": "^8",
     "lucide-react": "latest",
@@ -32,6 +37,7 @@
     "sharp": "^0.35.6"
   },
   "devDependencies": {
+    "@netlify/database-dev": "^1.0.2",
     "@playwright/test": "^1",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^24",

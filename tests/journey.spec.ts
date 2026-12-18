@@ -75,6 +75,9 @@ test("guest request, live results, refresh, comparison and details", async ({
   await page.setViewportSize({ width: 360, height: 780 });
   await checkWidth(page);
   await capture(page, "compare-mobile");
+  await page.getByRole("button", { name: "Try WhatsApp update" }).click();
+  await expect(page.getByRole("dialog")).toContainText("sample hospital comparison");
+  await page.keyboard.press("Escape");
   await page.getByText("View Lakeview Medical Centre").click();
   await expect(page.getByText("Latest hospital response")).toBeVisible();
   await page.getByText("Call hospital").click();
@@ -198,18 +201,10 @@ test("geolocation, optional upload then continue without insurance", async ({
   ).toBe("");
 });
 
-test("optional demo OTP and guest navigation", async ({ page }) => {
+test("guest navigation stays open when Identity is unavailable", async ({ page }) => {
   await page.goto("/sign-in/");
-  await page.getByText("Send OTP").click();
-  await page.getByLabel("Verification code").fill("000000");
-  await page.getByText("Verify code").click();
-  await expect(page.locator("main [role=alert]")).toBeVisible();
-  await page.getByLabel("Verification code").fill("123456");
-  await page.getByText("Verify code").click();
-  await expect(
-    page.getByRole("heading", { name: "Everything in one place." }),
-  ).toBeVisible();
-  await page.goto("/sign-in/");
+  await expect(page.getByText("Send OTP")).toHaveCount(0);
+  await expect(page.getByText(/Account sign-in is currently unavailable/)).toBeVisible();
   await page.getByText("Continue as guest").click();
   await expect(
     page.getByRole("heading", { name: "Where is care needed?" }),

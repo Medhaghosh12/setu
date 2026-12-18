@@ -1,8 +1,10 @@
 "use client";
 import Link from "next/link";
+import { AuthRedirect, useIdentity } from "./Identity";
 import { usePathname } from "next/navigation";
 import { useLayoutEffect, useRef, useState } from "react";
 import {
+  ArrowRight,
   Menu,
   X,
   ChevronDown,
@@ -54,6 +56,7 @@ export function Dialog({
 }
 
 export function Header() {
+  const user = useIdentity();
   const path = usePathname().replace(/\/$/, "") || "/";
   const home = path === "/";
   const signIn = path === "/sign-in";
@@ -63,6 +66,7 @@ export function Header() {
   const urgent = home || path === "/caregiver";
   return (
     <>
+      <AuthRedirect />
       <header
         onKeyDown={(e) => {
           if (e.key === "Escape" && menu) {
@@ -94,6 +98,14 @@ export function Header() {
             {home && <a href="#story">Our story</a>}
             <Link href="/#how">How it works</Link>
             <Link href="/wallet/">Health wallet</Link>
+            {!signIn && (
+              <Link
+                className="menu-account"
+                href={user ? "/enquiries/" : "/sign-in/"}
+              >
+                {user ? "Account" : "Sign in"}
+              </Link>
+            )}
             <Link href="/#faq">{home ? "FAQ" : "Help"}</Link>
             {!urgent && !signIn && !path.startsWith("/wallet") && (
               <a href="tel:112" className="urgent-link">
@@ -101,6 +113,15 @@ export function Header() {
               </a>
             )}
           </nav>
+          {signIn && (
+            <Link
+              href="/emergency/"
+              className="account-find-care"
+              onClick={() => setMenu(false)}
+            >
+              Find care <ArrowRight size={16} aria-hidden="true" />
+            </Link>
+          )}
           {!urgent && !signIn && !path.startsWith("/wallet") && (
             <a className="mobile-urgent" href="tel:112">
               Call 112
@@ -116,10 +137,10 @@ export function Header() {
               </button>
               <Link
                 className="btn outline-btn"
-                href="/sign-in/"
+                href={user ? "/enquiries/" : "/sign-in/"}
                 onClick={() => setMenu(false)}
               >
-                Sign in
+                {user ? "Account" : "Sign in"}
               </Link>
             </div>
           )}
@@ -209,9 +230,12 @@ export function Footer() {
               <p>
                 Hospital discovery sends the search location, selected directory
                 plan and ownership preference to SETU. Address suggestions and
-                search may share the location with Google Maps. Clinical details
-                and documents stay in the browser. Simulated enquiries use only
-                a scenario number and timing. No hospital is contacted.
+                search may share the location with Google Maps. Saving a
+                shortlist adds its listing IDs, directory names and selected
+                demo preferences to your account. Optional profiles save a nickname, relationship, plan, language and hospital preference. Favourites and notification choices stay in your account. WhatsApp drafts open only when you choose to share the homepage or try a sample message. They contain no search details. SETU never sends them automatically. Simulations use a scenario
+                number and timing. Authorised phone demos send the fictional
+                case to Exotel and store structured answers. Only the designated
+                demo recipient is called. No hospital is contacted.
               </p>
               <Link className="btn" href="/wallet/" onClick={() => setInfo("")}>
                 Manage documents

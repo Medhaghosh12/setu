@@ -1,0 +1,149 @@
+.wa-start {
+  justify-self: start;
+  align-self: flex-start;
+}
+.run-results .wa-start {
+  margin-top: 20px;
+}
+dialog:has(.wa-preview) h2 {
+  margin: 0;
+  font-size: clamp(22px, 6.8vw, 28px);
+}
+.wa-preview {
+  display: grid;
+  gap: 14px;
+  font-size: 16px;
+  line-height: 1.45;
+}
+.wa-options {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 12px;
+}
+.wa-options label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  font-weight: 700;
+  font-size: 14px;
+}
+.wa-options select {
+  width: 100%;
+  min-width: 0;
+  background: white;
+  border: 1px solid #9486a8;
+  border-radius: 10px;
+  padding: 8px;
+  min-height: 44px;
+  font:
+    500 16px/1.4 "DM Sans Variable",
+    sans-serif;
+}
+.wa-message {
+  margin: 6px 0 4px 12px;
+  position: relative;
+  background: var(--color-mint);
+  padding: 16px 20px;
+  color: var(--color-forest);
+  border-radius: 0 18px 18px;
+  font-size: 17px;
+}
+.wa-message::before {
+  content: "";
+  position: absolute;
+  right: 100%;
+  top: 0;
+  border: 6px solid transparent;
+  border-right-color: var(--color-mint);
+  border-top-color: var(--color-mint);
+}
+.wa-preview > .btn {
+  background: var(--color-forest);
+}
+.wa-preview > .btn:hover {
+  background: #194a2f;
+}
+.wa-preview > p,
+.wa-test p {
+  color: var(--color-muted);
+  font-size: 15px;
+}
+.wa-test {
+  border-top: 1px solid var(--color-line);
+  padding-top: 18px;
+  margin-top: 6px;
+}
+.wa-test h3 {
+  font-size: 21px;
+  margin-bottom: 5px;
+}
+.wa-opt,
+.wa-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin-top: 8px;
+}
+.wa-opt {
+  cursor: pointer;
+}
+.wa-opt input {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  accent-color: var(--color-purple);
+}
+.wa-test strong {
+  display: block;
+  padding: 14px 0 4px;
+}
+.wa-error {
+  color: var(--color-danger);
+}
+.wa-actions {
+  gap: 4px 18px;
+  flex-wrap: wrap;
+}
+.wa-actions .btn {
+  min-height: 46px;
+  padding: 10px 16px;
+}
+.wa-actions .text-link {
+  font-size: 15px;
+  min-height: 44px;
+}
+@media (max-width: 410px) {
+  .wa-options {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .wa-options label {
+    grid-template-columns: 1fr minmax(148px, 1.55fr);
+    align-items: center;
+  }
+  .wa-message {
+    padding: 14px;
+    font-size: 16px;
+  }
+  .wa-preview > .btn {
+    padding-inline: 8px;
+    font-size: 15px;
+  }
+}
+@media (max-height: 740px), (max-width: 359px) {
+  dialog:has(.wa-preview) > .stack {
+    padding: 16px;
+    gap: 10px;
+  }
+  .wa-preview {
+    gap: 10px;
+  }
+  .wa-message {
+    padding: 10px 14px;
+    margin-block: 2px;
+  }
+  .wa-test {
+    padding-top: 12px;
+  }
+}

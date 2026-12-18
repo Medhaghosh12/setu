@@ -4,6 +4,7 @@ import { motion, useReducedMotion } from "motion/react";
 import { getDemoUpdate, scenarioFor, type Update } from "@/lib/updates";
 import Link from "next/link";
 import { Dialog } from "./Site";
+import WhatsAppUpdate from "./WhatsAppUpdate";
 import { Intro, Status, Workspace } from "./Ui";
 import {
   bedStatus,
@@ -497,6 +498,9 @@ function Compare({ search, live }: Props) {
             </Link>
           ))}
         </div>
+        {rows.some((row) => row.report) && (
+          <WhatsAppUpdate language={req.language} />
+        )}
         <Link className="text-link" href={resultsUrl}>
           ← Change selection
         </Link>

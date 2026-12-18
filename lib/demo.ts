@@ -1,5 +1,7 @@
 // Shared request and response types. All timing and sample values belong to this demo provider.
 export type RequestData = {
+  language?: "English" | "Hindi";
+  personId?: string;
   location: string;
   who: string;
   context: string;

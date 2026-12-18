@@ -92,7 +92,7 @@ const questions = [
   ],
   [
     "Do I have to download an app or create an account?",
-    "You can search as a guest in your browser. This demo keeps sample documents on this device. Sign-in and WhatsApp enquiries are simulated or unavailable.",
+    "You can search as a guest. Sign in to save shortlists with fictional preferences. Sample documents stay on this device. After comparing replies, you can try a sample WhatsApp draft.",
   ],
   [
     "What happens if no hospital answers?",

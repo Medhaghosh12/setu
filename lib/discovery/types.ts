@@ -35,6 +35,7 @@ export type Facility = {
   evidence?: Evidence;
 };
 export type Discovery = {
+  receipt?: import("../enquiries").Receipt;
   source: "google" | "directory";
   location: string;
   found: number;

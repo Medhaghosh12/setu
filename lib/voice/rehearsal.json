@@ -1,0 +1,85 @@
+[
+  {
+    "title": "Cashless enquiry",
+    "branch": "Lakeview Medical Centre",
+    "input": {
+      "context": "Chest pain",
+      "specialty": "Cardiology",
+      "bed": "ICU bed",
+      "coverage": "Ayushman Bharat PM-JAY",
+      "language": "English"
+    },
+    "steps": [
+      "unsent",
+      "submitted",
+      "connected",
+      "ended"
+    ],
+    "greeting": "Hi, I’m SETU’s AI assistant. For this short demo, could you play the admissions coordinator at Lakeview Medical Centre?",
+    "answers": {
+      "bed": "yes",
+      "scheme": "yes",
+      "deposit": 10000,
+      "cashless": "yes",
+      "emergency": "yes",
+      "capability": "yes"
+    }
+  },
+  {
+    "title": "Full ICU",
+    "branch": "Riverbank Medical Centre",
+    "input": {
+      "context": "Chest pain",
+      "specialty": "Cardiology",
+      "bed": "ICU bed",
+      "coverage": "",
+      "language": "Hindi"
+    },
+    "steps": [
+      "unsent",
+      "submitted",
+      "connected",
+      "ended"
+    ],
+    "greeting": "नमस्ते, मैं सेतु की एआई असिस्टेंट हूँ। ये एक डेमो कॉल है। क्या आप Riverbank Medical Centre की एडमिशन टीम की ओर से जवाब दे सकते हैं?",
+    "answers": {
+      "bed": "no",
+      "emergency": "yes"
+    }
+  },
+  {
+    "title": "No answer",
+    "branch": "Maple Cross Clinic",
+    "input": {
+      "context": "Chest pain",
+      "specialty": "Cardiology",
+      "bed": "ICU bed",
+      "coverage": "",
+      "language": "English"
+    },
+    "steps": [
+      "unsent",
+      "submitted",
+      "no-answer"
+    ],
+    "greeting": "",
+    "answers": null
+  },
+  {
+    "title": "Request rejected",
+    "branch": "Willow Hill Hospital",
+    "input": {
+      "context": "Chest pain",
+      "specialty": "Cardiology",
+      "bed": "ICU bed",
+      "coverage": "",
+      "language": "English"
+    },
+    "steps": [
+      "unsent",
+      "failed"
+    ],
+    "greeting": "",
+    "answers": null
+  }
+]

@@ -1,6 +1,13 @@
 "use client";
 import LocationField from "./LocationField";
-import { plans } from "@/lib/discovery/types";
+import {
+  coverages,
+  ownerships,
+  displayPerson,
+  type CareRecord,
+} from "@/lib/care";
+import { useIdentity } from "./Identity";
+import { api } from "@/lib/enquiry-client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -48,7 +55,6 @@ const screens = {
     tag: "Care from afar",
   },
 };
-const schemes = [...plans, "Private insurance"];
 export default function Request({ step }: { step: Step }) {
   const router = useRouter();
   const remote = step === "caregiver";
@@ -57,6 +63,44 @@ export default function Request({ step }: { step: Step }) {
   const prefs = step === "preferences";
   const config = screens[step];
   const [data, setData] = useState(defaults);
+  const user = useIdentity();
+  const [profiles, setProfiles] = useState<CareRecord>();
+  const [profileError, profileWarning] = useState(false);
+  const people =
+    profiles && profiles.owner === user?.id
+      ? profiles.settings.people.filter(
+          (p) => !remote || p.relation !== "Myself",
+        )
+      : [];
+  useEffect(() => {
+    if (!data.personId || (!location && !remote) || user === undefined) return;
+    if (user && profiles?.owner !== user.id && !profileError) return;
+    if (!people.some((p) => p.id === data.personId)) {
+      setData((prev) => ({
+        ...defaults,
+        location: prev.location,
+        remote,
+        who: remote ? "Family member" : "",
+      }));
+    }
+  }, [user, profiles, profileError, data.personId, location, remote]);
+  useEffect(() => {
+    if (!user || (!location && !remote)) return;
+    let active = true;
+    profileWarning(false);
+    void api<CareRecord>({ action: "profiles" })
+      .then((record) => {
+        if (record.owner !== user.id || !Array.isArray(record.settings?.people))
+          throw Error();
+        if (active) setProfiles(record);
+      })
+      .catch(() => {
+        if (active) profileWarning(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [user?.id, location, remote]);
   const [maps, setMaps] = useState<boolean>();
   useEffect(() => {
     if (!location && !remote) return;
@@ -84,7 +128,7 @@ export default function Request({ step }: { step: Step }) {
     const draft = loadDraft();
     if (location || remote) {
       setData(
-        draft.remote === remote && draft.location
+        draft.remote === remote && (draft.location || draft.personId)
           ? draft
           : {
               ...defaults,
@@ -194,14 +238,70 @@ export default function Request({ step }: { step: Step }) {
     }
     router.push("/search/progress/");
   }
-  const who = select(
-    remote ? "Patient" : "Who needs help?",
-    "who",
-    remote ? "Select a person" : "Myself / family member / someone else",
-    remote
-      ? ["Family member", "Someone else"]
-      : ["Myself", "Family member", "Someone else"],
-    true,
+  const selectedPerson = people.find((p) => p.id === data.personId);
+  const who = (
+    <>
+      <Field label={remote ? "Patient" : "Who needs help?"}>
+        <select
+          required
+          value={selectedPerson?.id ?? data.who}
+          onChange={(e) => {
+            const choice = e.target.value;
+            const p = people.find((person) => person.id === choice);
+            setData((prev) => ({
+              ...defaults,
+              remote,
+              location: prev.location,
+              who: p
+                ? p.relation === "Myself"
+                  ? "Myself"
+                  : "Family member"
+                : choice,
+              personId: p?.id,
+              language: p?.language,
+              coverage: p?.coverage ?? "",
+              ownership: p?.ownership ?? "",
+            }));
+            setError("");
+          }}
+        >
+          <option value="">
+            {remote
+              ? "Select a person"
+              : "Myself / family member / someone else"}
+          </option>
+          {people.length > 0 && (
+            <optgroup label="Saved profiles">
+              {people.map((p) => (
+                <option value={p.id} key={p.id}>
+                  {displayPerson(p)} · {p.coverage || "No plan"}
+                </option>
+              ))}
+            </optgroup>
+          )}
+          {!remote && <option>Myself</option>}
+          <option>Family member</option>
+          <option>Someone else</option>
+        </select>
+      </Field>
+      {selectedPerson && (
+        <p className="hint">
+          Using {data.coverage || "no insurance"} ·{" "}
+          {data.ownership || "all facilities"} · {data.language} opening. You
+          can change these for this search.
+        </p>
+      )}
+      {profileError && (
+        <p className="hint">
+          Saved profiles couldn’t load. You can still fill in the form.
+        </p>
+      )}
+      {user && (
+        <Link className="text-link" href="/profiles/">
+          Manage profiles
+        </Link>
+      )}
+    </>
   );
   return (
     <>
@@ -251,7 +351,7 @@ export default function Request({ step }: { step: Step }) {
                 "Select a plan or skip",
                 Array.from(
                   new Set(
-                    [...wallet, ...schemes, data.coverage].filter(Boolean),
+                    [...wallet, ...coverages, data.coverage].filter(Boolean),
                   ),
                 ),
               )}
@@ -294,12 +394,14 @@ export default function Request({ step }: { step: Step }) {
               </Field>
             </>
           )}
-          {prefs && (
+          {(prefs || remote) && (
             <>
-              {select("Hospital preference", "ownership", "All facilities", [
-                "Government / charitable first",
-                "Private first",
-              ])}
+              {select(
+                "Hospital preference",
+                "ownership",
+                "All facilities",
+                ownerships,
+              )}
               {select(
                 "Required specialty",
                 "specialty",

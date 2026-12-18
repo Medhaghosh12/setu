@@ -5,7 +5,12 @@ import { plans, SearchFailure } from "../../lib/discovery/types.ts";
 
 export const config = {
   path: "/api/discovery",
-  rateLimit: { windowLimit: 45, windowSize: 60, aggregateBy: ["ip", "domain"] },
+  rateLimit: {
+    action: "rate_limit",
+    windowLimit: 45,
+    windowSize: 60,
+    aggregateBy: ["ip", "domain"],
+  },
 };
 const reply = (data: unknown, status = 200) =>
   Response.json(data, {
@@ -68,12 +73,33 @@ export default async function discovery(request: Request) {
         : await suggestDirectory(location.trim());
       return reply({ source: provider ? "google" : "directory", options });
     }
-    return reply(
-      await discover({ location: location.trim(), plan, preference }, provider),
+    const result = await discover(
+      { location: location.trim(), plan, preference },
+      provider,
     );
+    if (
+      result.results.length &&
+      request.headers.get("X-Setu-Shortlist") === "1"
+    ) {
+      try {
+        const { currentActor, database } =
+          await import("../../lib/coordination/runtime.mts");
+        const { issue, profile } =
+          await import("../../lib/coordination/store.mts");
+        const actor = await currentActor();
+        const { signing_key } = await profile(database(), actor.id);
+        return reply({ ...result, receipt: issue(result, signing_key) });
+      } catch {
+        // Account service outages must never block emergency discovery.
+      }
+    }
+    return reply(result);
   } catch (e) {
     if (e instanceof MapsFailure)
-      return reply({ error: e.code, service: e.service, reason: e.reason }, 503);
+      return reply(
+        { error: e.code, service: e.service, reason: e.reason },
+        503,
+      );
     const code =
       e instanceof SearchFailure ? e.code : provider ? "provider" : "directory";
     return reply(

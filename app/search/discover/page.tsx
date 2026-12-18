@@ -22,6 +22,7 @@ import {
   trustedLink,
 } from "@/lib/discovery/types";
 import { prepareEnquiry } from "@/lib/discovery/enquiry";
+import { SaveShortlist } from "@/components/SaveShortlist";
 import "./discovery.css";
 
 const errors: Record<string, string> = {
@@ -234,7 +235,10 @@ export default function DiscoveryPage() {
           signal: controller.signal,
           cache: "no-store",
           referrerPolicy: "no-referrer",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            "X-Setu-Shortlist": "1",
+          },
           body: JSON.stringify({
             action: "search",
             location: request.location,
@@ -410,6 +414,7 @@ export default function DiscoveryPage() {
           <p className="hint">
             Emergency care, beds, coverage and costs are unverified.
           </p>
+          <SaveShortlist receipt={result.receipt} draft={draft} />
         </aside>
         <section className="hospital-list" aria-label="Shortlisted hospitals">
           {result.results.map((r, i) => (

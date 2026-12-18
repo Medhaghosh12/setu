@@ -1,0 +1,121 @@
+.people-page {
+  padding-block: clamp(30px, 4vw, 75px) 84px;
+}
+.people-page h1 {
+  font-size: clamp(38px, 5vw, 82px);
+  letter-spacing: -0.035em;
+  margin: 24px 0 36px;
+}
+.people-page h1 span {
+  color: var(--color-purple);
+}
+.people-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(320px, 1fr);
+  gap: 6vw;
+  align-items: start;
+  overflow-wrap: anywhere;
+}
+.people-layout h2 {
+  font-size: clamp(27px, 2.6vw, 40px);
+}
+.people-layout h3 {
+  font-size: clamp(23px, 2vw, 32px);
+}
+.people-layout section > .hint {
+  margin-block: 14px 24px;
+  max-width: 60ch;
+}
+.people-contact,
+.people-empty {
+  display: grid;
+  gap: 16px;
+  justify-items: start;
+}
+.people-empty {
+  border-top: 1px solid var(--color-line);
+  padding-top: 28px;
+}
+.people-empty > svg,
+.person-row > svg {
+  color: var(--color-purple);
+}
+.people-empty p {
+  max-width: 46ch;
+}
+.people-contact {
+  background: var(--color-lavender);
+  padding: clamp(24px, 3vw, 50px);
+  border-radius: 24px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.people-contact .field {
+  width: 100%;
+}
+.person-row {
+  display: flex;
+  gap: 17px;
+  align-items: flex-start;
+  padding: 22px 0;
+  border-top: 1px solid var(--color-line);
+}
+.person-row > svg {
+  flex-shrink: 0;
+  margin-top: 4px;
+}
+.person-row p {
+  margin-top: 5px;
+}
+.person-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+  margin-top: 10px;
+}
+.person-actions button {
+  min-height: 38px;
+}
+.person-note {
+  margin-top: 16px;
+  color: var(--color-forest);
+  font-weight: 700;
+}
+.people-page dialog form > .btn {
+  width: 100%;
+}
+@media (max-height: 820px) {
+  .people-page dialog {
+    max-height: 94dvh;
+  }
+  .people-page dialog > .stack {
+    padding: 18px;
+    gap: 10px;
+  }
+  .people-page dialog form.stack {
+    gap: 10px;
+  }
+  .people-page dialog .field {
+    padding: 8px 12px;
+    gap: 1px;
+    min-height: 58px;
+  }
+  .people-page dialog .field select,
+  .people-page dialog .field input {
+    font-size: 16px;
+  }
+  .people-page dialog h2 {
+    font-size: 24px;
+  }
+  .people-page dialog .hint {
+    font-size: 14px;
+  }
+}
+@media (max-width: 830px) {
+  .people-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 36px;
+  }
+  .people-page h1 {
+    margin-bottom: 28px;
+  }
+}
