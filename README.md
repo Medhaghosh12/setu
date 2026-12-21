@@ -1,5 +1,7 @@
 # SETU · Hospital discovery
 
+**Continuing on another laptop, especially for UI work? Start with [HANDOFF.md](HANDOFF.md).** It contains clone/setup commands, current integration status, design guidance, verification and safe preview deployment steps. Some historical rollout notes below predate that handoff.
+
 A responsive Next.js demo for finding and comparing hospitals. The [Figma file](https://www.figma.com/design/kwqVbeg7gbp2n9GL6lJT52/Setu-website-direction?node-id=0-1) supplied the desktop designs and artwork. Mobile layouts and the intermediate emergency context screen were added for the prototype.
 
 ## Try the demo
