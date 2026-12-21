@@ -163,13 +163,15 @@
 .account-submit {
   margin-top: 6px;
 }
-.account-submit svg,
-.account-guest a svg {
-  transition: transform 0.2s;
-}
-.account-submit:hover svg,
-.account-guest a:hover svg {
-  transform: translateX(3px);
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .account-submit svg,
+  .account-guest a svg {
+    transition: transform 0.2s;
+  }
+  .account-submit:hover svg,
+  .account-guest a:hover svg {
+    transform: translateX(3px);
+  }
 }
 .account-notice {
   margin-top: 15px;

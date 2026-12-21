@@ -40,9 +40,16 @@ export default async function discovery(request: Request) {
     typeof data !== "object" ||
     Object.keys(data).some(
       (k) =>
-        !["action", "location", "plan", "preference", "directoryOnly"].includes(
-          k,
-        ),
+        ![
+          "action",
+          "location",
+          "plan",
+          "preference",
+          "directoryOnly",
+          "expanded",
+          "radiusM",
+          "shortlistSize",
+        ].includes(k),
     )
   )
     return reply({ error: "invalid" }, 400);
@@ -52,6 +59,9 @@ export default async function discovery(request: Request) {
     plan = "",
     preference = "",
     directoryOnly = false,
+    expanded = false,
+    radiusM,
+    shortlistSize,
   } = data;
   if (
     !["suggest", "search"].includes(action) ||
@@ -59,8 +69,25 @@ export default async function discovery(request: Request) {
     location.trim().length < 3 ||
     location.length > 150 ||
     typeof directoryOnly !== "boolean" ||
+    typeof expanded !== "boolean" ||
+    (shortlistSize !== undefined && shortlistSize !== 2) ||
+    (radiusM !== undefined &&
+      (!Number.isInteger(radiusM) || radiusM < 7500 || radiusM > 50000)) ||
     !(plan === "" || plans.includes(plan)) ||
-    !["", "Government / charitable first", "Private first"].includes(preference)
+    !(
+      typeof preference === "string" &&
+      (["", "Government / charitable first", "Private first"].includes(
+        preference,
+      ) ||
+        (preference.split("|").length <= 4 &&
+          preference
+            .split("|")
+            .every((v: string) =>
+              ["Government", "Charitable", "Private", "Nursing homes"].includes(
+                v,
+              ),
+            )))
+    )
   )
     return reply({ error: "invalid" }, 400);
   const key = process.env.GOOGLE_MAPS_API_KEY?.trim();
@@ -74,7 +101,7 @@ export default async function discovery(request: Request) {
       return reply({ source: provider ? "google" : "directory", options });
     }
     const result = await discover(
-      { location: location.trim(), plan, preference },
+      { location: location.trim(), plan, preference, expanded, radiusM },
       provider,
     );
     if (
@@ -88,7 +115,10 @@ export default async function discovery(request: Request) {
           await import("../../lib/coordination/store.mts");
         const actor = await currentActor();
         const { signing_key } = await profile(database(), actor.id);
-        return reply({ ...result, receipt: issue(result, signing_key) });
+        return reply({
+          ...result,
+          receipt: issue(result, signing_key, shortlistSize),
+        });
       } catch {
         // Account service outages must never block emergency discovery.
       }

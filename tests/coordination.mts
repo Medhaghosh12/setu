@@ -347,11 +347,22 @@ test("Real migration, isolation, reservations and webhook lifecycle with a fake 
   await assert.rejects(
     save(sql, owner.id, receipt, {
       ...preferences,
-      coverage: "my real policy number",
+      coverage: "Policy 123456789",
     }),
     /preferences/,
   );
-  const search = await save(sql, owner.id, receipt, preferences);
+  const search = await save(sql, owner.id, receipt, {
+    ...preferences,
+    patientName: "Fixture Patient",
+    patientAge: 42,
+  });
+  const persisted = (await history(sql, owner.id, search))[0].preferences;
+  assert.equal(persisted.patientName, "Fixture Patient");
+  assert.equal(persisted.patientAge, 42);
+  await assert.rejects(
+    save(sql, owner.id, receipt, { ...preferences, patientAge: -1 }),
+    /preferences/,
+  );
   assert.equal(await save(sql, owner.id, receipt, preferences), search);
   assert.deepEqual(await history(sql, other.id, search), []);
   const read = async () => (await history(sql, owner.id, search))[0].items;

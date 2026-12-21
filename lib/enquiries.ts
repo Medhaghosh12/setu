@@ -3,7 +3,20 @@ import type { RequestData } from "./demo";
 export type Preferences = Pick<
   RequestData,
   "context" | "specialty" | "bed" | "coverage"
-> & { language: "English" | "Hindi" };
+> &
+  Partial<
+    Pick<
+      RequestData,
+      | "emergencies"
+      | "emergencyDetail"
+      | "support"
+      | "bloodGroup"
+      | "hospitalTypes"
+      | "budget"
+      | "patientName"
+      | "patientAge"
+    >
+  > & { language: "English" | "Hindi" };
 export const fields = {
   emergency: "Emergency intake",
   capability: "Assessment now",
@@ -13,6 +26,10 @@ export const fields = {
   approval: "Prior approval needed",
   deposit: "Estimated deposit",
   cashless_deposit: "Deposit applies to cashless",
+  ventilator: "Ventilator now",
+  oxygen: "Oxygen now",
+  blood: "Blood availability",
+  estimated_cost: "Estimated treatment costs",
 };
 export type Answers = Partial<
   Record<keyof typeof fields, "yes" | "no" | number>
@@ -28,8 +45,19 @@ export const states = {
   "no-answer": "No answer",
   uncertain: "Status unconfirmed",
 };
-export type Listing = { name: string; attribution?: string[] };
+export type Listing = { name: string; phone?: string; maps?: string; attribution?: string[] };
+export type BrowserSession = {
+  id: string;
+  state:
+    "reserved" | "connected" | "processing" | "done" | "failed" | "uncertain";
+  answers: Answers | null;
+  range: { min: number; max: number } | null;
+  updated: string;
+  stale?: boolean;
+};
 export type Item = {
+  hospitalType?: string | null;
+  browser?: BrowserSession;
   id: string;
   favourite?: boolean;
   position: number;
@@ -45,7 +73,11 @@ export type Saved = {
   source: "google" | "directory";
   items: Item[];
 };
+export type BrowserStatus =
+  "ready" | "disabled" | "origin" | "configuration" | "limit";
 export type Account = {
+  browserEnabled?: boolean;
+  browserStatus?: BrowserStatus;
   id: string;
   admin: boolean;
   allowed: boolean;

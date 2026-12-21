@@ -5,6 +5,7 @@ import {
   inspectVoice,
 } from "../../lib/coordination/readiness.mts";
 import { database, env, live, reply } from "../../lib/coordination/runtime.mts";
+import {inspectBrowser} from "../../lib/coordination/browser-readiness.mts";
 
 export const config: Config = {
   path: "/api/demo-readiness",
@@ -29,5 +30,6 @@ export default async function readiness(req: Request, ctx: Context) {
       .catch(() => false),
     inspectVoice(env),
   ]);
-  return reply({ schema, voice, enabled: !!live(req, ctx) });
+  const browser=await inspectBrowser(env,database(),new URL(req.url).origin).catch(()=>({schema:false}));
+  return reply({ schema, voice, browser, enabled: !!live(req, ctx) });
 }

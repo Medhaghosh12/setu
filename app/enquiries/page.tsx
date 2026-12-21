@@ -1,6 +1,13 @@
 "use client";
 import { useEffect, useState, useRef, useCallback } from "react";
 import Link from "next/link";
+import { leadingMatch, requirementMatches } from "@/lib/comparison";
+import dynamic from "next/dynamic";
+import {
+  browserRequest,
+  browserStates,
+  browserStatusMessages,
+} from "@/lib/browser-voice";
 import { Star, UsersRound, AudioLines } from "lucide-react";
 import { Intro, Field } from "@/components/Ui";
 import { Dialog } from "@/components/Site";
@@ -19,6 +26,10 @@ import {
   type VoiceCheck,
 } from "@/lib/enquiries";
 import "./enquiries.css";
+const BrowserVoice = dynamic(() => import("@/components/BrowserVoice"), {
+  ssr: false,
+  loading: () => <p role="status">Loading voice controls…</p>,
+});
 const stamp = (value: string) =>
   new Date(value).toLocaleString("en-IN", {
     timeZone: "Asia/Kolkata",
@@ -40,11 +51,15 @@ function Comparison({
   search,
   allowed,
   enabled,
+  browserEnabled,
+  browserStatus,
   reload,
 }: {
   search: Saved;
   allowed: boolean;
   enabled: boolean;
+  browserEnabled?: boolean;
+  browserStatus?: Account["browserStatus"];
   reload: () => Promise<void>;
 }) {
   const [names, setNames] = useState<Record<string, Listing | null>>({});
@@ -67,8 +82,80 @@ function Comparison({
     }
   }
   const [warning, warn] = useState("");
+  const [browserTarget, chooseBrowser] = useState<Item>();
+  const openedVoice = useRef(false);
+  useEffect(() => {
+    if (
+      openedVoice.current ||
+      !browserEnabled ||
+      new URLSearchParams(location.search).get("voice") !== "1"
+    )
+      return;
+    const first = search.items.find(
+      (h) => !h.browser && (h.name || names[h.id]),
+    );
+    if (first) {
+      openedVoice.current = true;
+      chooseBrowser(first);
+    }
+  }, [browserEnabled, search.items, names]);
+  const checks = useRef(
+    new Map<string, { first: number; last: number; count: number }>(),
+  );
+  useEffect(() => {
+    if (!browserEnabled) return;
+    let alive = true;
+    const timer = window.setInterval(() => {
+      if (document.hidden) return;
+      const now = Date.now();
+      const pending = search.items.find((item) => {
+        const s = item.browser;
+        if (
+          !s ||
+          s.stale ||
+          !["processing", "connected", "reserved"].includes(s.state)
+        )
+          return false;
+        const seen = checks.current.get(s.id) || {
+          first: now,
+          last: 0,
+          count: 0,
+        };
+        checks.current.set(s.id, seen);
+        return (
+          seen.count < 8 && now - seen.first < 120000 && now - seen.last > 15000
+        );
+      })?.browser;
+      if (!pending) return;
+      const seen = checks.current.get(pending.id)!;
+      seen.last = now;
+      seen.count++;
+      void browserRequest("reconcile", pending.id)
+        .then(() => {
+          if (alive) return reload();
+        })
+        .catch(() => {});
+    }, 5000);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+    };
+  }, [search.items, browserEnabled, reload]);
   const p = search.preferences;
+  const leading = leadingMatch(search.items, p);
   const busy = search.items.some(inFlight);
+  const voiceBusy = search.items.some(
+    (h) =>
+      h.browser &&
+      !h.browser.stale &&
+      ["reserved", "connected"].includes(h.browser.state),
+  );
+  const nextHospital = search.items.find(
+    (h) => !h.browser && (h.name || names[h.id]),
+  );
+  const completed = search.items.filter(
+    (h) => h.browser?.state === "done",
+  ).length;
   const expired = Date.now() - Date.parse(search.created) > 3600000;
   const name = (h: Item) =>
     h.name || names[h.id]?.name || "Listing " + h.position;
@@ -80,6 +167,9 @@ function Comparison({
       request: p,
     })?.response.data;
   const canDial = allowed && enabled && !expired && !busy;
+  const browserNotice = browserEnabled
+    ? browserStatusMessages.ready
+    : browserStatusMessages[browserStatus || "configuration"];
   useEffect(() => {
     if (search.source !== "google") return;
     let active = true;
@@ -123,19 +213,62 @@ function Comparison({
         {stamp(search.created)} · {p.language}
       </div>
       <h2>{p.specialty || "Emergency care"}</h2>
+      {(p.patientName || p.patientAge !== undefined) && (
+        <p className="hint">
+          Patient: {p.patientName || "Name not provided"}
+          {p.patientAge !== undefined
+            ? " · " + p.patientAge + " completed years"
+            : ""}
+        </p>
+      )}
       <p>
         {[p.context, p.bed, p.coverage].filter(Boolean).join(" · ") ||
           "General enquiry"}
       </p>
-      <p className="demo-note">
-        {!allowed
-          ? "Saved for comparison. Only authorised presenters can make demo calls."
-          : !enabled
-            ? "Phone demos are switched off. Saved results remain available."
-            : expired
-              ? "This search has expired for calling. Start a new search for a fresh shortlist."
-              : "Calls go only to the designated demo phone, one at a time. Charges apply."}
+      <div className="voice-journey">
+        <div>
+          <p className="eyebrow">Hospital enquiry workspace</p>
+          <h3>Speak, then compare</h3>
+          <p>
+            You play each hospital’s receptionist. SETU asks about your saved
+            request and extracts the replies into this comparison.
+          </p>
+        </div>
+        <strong>
+          {completed} of {search.items.length} hospital conversations analysed
+        </strong>
+        {nextHospital && (
+          <button
+            className="btn"
+            disabled={!browserEnabled || busy || voiceBusy}
+            onClick={() => chooseBrowser(nextHospital)}
+          >
+            Start next hospital enquiry →
+          </button>
+        )}
+        <p className="hint">
+          Each conversation is separate. Missing and ambiguous replies stay
+          unknown. No hospital is called.
+        </p>
+      </div>
+      <p className="demo-note" id="browser-voice-status" role="status">
+        {browserNotice}{" "}
+        {!browserEnabled && browserStatus === "origin" && (
+          <a
+            className="text-link"
+            href="https://browser-voice--setu-care-demo.netlify.app/enquiries/"
+          >
+            Open browser voice preview
+          </a>
+        )}
       </p>
+      {allowed && enabled && (
+        <p className="hint">
+          {expired
+            ? "This search has expired for telephone calling. Start a new search to call the demo phone."
+            : "Telephone calls go only to the designated demo phone, one at a time. Charges apply."}
+        </p>
+      )}
       <div className="flex flex-wrap gap-4 items-center justify-between">
         <span role="status">
           {busy
@@ -184,6 +317,11 @@ function Comparison({
                     </button>
                   </span>
                   {name(h)}
+                  {leading === h.id && <span className="match-badge">More matched requirements</span>}
+                  <div className="hospital-actions">
+                    {names[h.id]?.phone ? <a href={"tel:" + names[h.id]!.phone!.replace(/[^+\d]/g, "")} aria-label={"Call " + name(h)}>Call hospital</a> : <small>Phone unavailable</small>}
+                    {names[h.id]?.maps && <a href={names[h.id]!.maps} target="_blank" rel="noopener noreferrer" aria-label={"Map for " + name(h)}>Open map ↗</a>}
+                  </div>
                   {names[h.id]?.attribution?.map((a) => (
                     <small key={a}>{a}</small>
                   ))}
@@ -193,10 +331,60 @@ function Comparison({
           </thead>
           <tbody>
             <tr>
-              <th scope="row">Demo call</th>
+              <th scope="row">Requested criteria matched</th>
+              {search.items.map(h => {const score = requirementMatches(h, p); return <td key={h.id} className={leading === h.id ? "match-leader" : undefined}><strong>{score.matched} / {score.total} matched</strong><small>{score.unknown} unknown</small>{score.unavailable && <small>A requested care requirement is unavailable</small>}</td>;})}
+            </tr>
+            <tr>
+              <th scope="row">Enquiry session</th>
               {search.items.map((h) => (
                 <td key={h.id}>
-                  <strong>{states[h.state]}</strong>
+                  <strong>
+                    {h.browser
+                      ? browserStates[h.browser.state]
+                      : states[h.state]}
+                  </strong>
+                  {h.browser && (
+                    <small>Browser roleplay · {stamp(h.browser.updated)}</small>
+                  )}
+                  {h.browser?.state === "done" &&
+                    !Object.keys(h.browser.answers || {}).length && (
+                      <small>No usable practice answers received</small>
+                    )}
+                  {h.browser &&
+                    !["done", "failed"].includes(h.browser.state) && (
+                      <button
+                        className="text-link"
+                        onClick={() =>
+                          void browserRequest("reconcile", h.browser!.id)
+                            .then(reload)
+                            .catch((e) => warn(e.message))
+                        }
+                      >
+                        Check voice result
+                      </button>
+                    )}
+                  <button
+                    className="btn browser-start"
+                    disabled={
+                      !browserEnabled || busy || !(h.name || names[h.id])
+                    }
+                    aria-describedby="browser-voice-status"
+                    title={
+                      !browserEnabled
+                        ? browserNotice
+                        : busy
+                          ? "Wait for the active enquiry to finish."
+                          : !(h.name || names[h.id])
+                            ? "Waiting for the hospital name to load."
+                            : "Speak with SETU as this hospital's admissions receptionist."
+                    }
+                    onClick={() => chooseBrowser(h)}
+                    aria-label={"Start browser demo for " + name(h)}
+                  >
+                    <span className="voice-start-icon"><AudioLines size={21} aria-hidden="true" /></span>
+                    <span className="voice-start-copy"><strong>Start voice enquiry</strong><small>You play the admissions desk</small></span>
+                    <span aria-hidden="true">→</span>
+                  </button>
                   {h.updated && <small>{stamp(h.updated)}</small>}
                   {h.state === "ended" && !h.answers && (
                     <small>No verified answers received</small>
@@ -233,10 +421,24 @@ function Comparison({
                 <tr key={k}>
                   <th scope="row">{labels[k]}</th>
                   {search.items.map((h) => {
-                    const answer = h.answers?.[k];
+                    const answer = h.browser
+                      ? h.browser.answers?.[k]
+                      : h.answers?.[k];
                     return (
                       <td key={h.id}>
-                        {answer === "yes" ? (
+                        {h.hospitalType === "Government" &&
+                        [
+                          "deposit",
+                          "estimated_cost",
+                          "cashless_deposit",
+                        ].includes(k) ? (
+                          "Not asked · Government hospital"
+                        ) : k === "deposit" && h.browser?.range ? (
+                          "₹" +
+                          h.browser.range.min.toLocaleString("en-IN") +
+                          "–₹" +
+                          h.browser.range.max.toLocaleString("en-IN")
+                        ) : answer === "yes" ? (
                           "Yes"
                         ) : answer === "no" ? (
                           "No"
@@ -257,13 +459,48 @@ function Comparison({
         {search.source === "google" ? "Google Maps" : "Saved directory"} ·
         Responses are roleplay only. No bed is reserved. Coverage, admission and
         costs are unverified.
+        {" "}Match counts use confirmed requested care, coverage and deposit-budget answers only. Unknowns earn no points. No preference is highlighted on a tie or before both enquiries finish. This is not a clinical recommendation.
       </p>
+      {browserTarget && (
+        <Dialog title="Browser voice" close={() => chooseBrowser(undefined)}>
+          <BrowserVoice
+            key={browserTarget.id}
+            enquiry={browserTarget.id}
+            name={name(browserTarget)}
+            preferences={p}
+            reload={reload}
+            finish={() => chooseBrowser(undefined)}
+            next={
+              search.items.some(
+                (h) =>
+                  h.id !== browserTarget.id &&
+                  !h.browser &&
+                  (h.name || names[h.id]),
+              )
+                ? () =>
+                    chooseBrowser(
+                      search.items.find(
+                        (h) =>
+                          h.id !== browserTarget.id &&
+                          !h.browser &&
+                          (h.name || names[h.id]),
+                      ),
+                    )
+                : undefined
+            }
+          />
+        </Dialog>
+      )}
       {!busy &&
         search.items.some(
           (item) =>
-            item.state === "ended" &&
-            item.answers &&
-            Object.values(item.answers).some(
+            (item.browser
+              ? item.browser.state === "done"
+              : item.state === "ended") &&
+            (item.browser ? item.browser.answers : item.answers) &&
+            Object.values(
+              (item.browser ? item.browser.answers : item.answers) || {},
+            ).some(
               (answer) =>
                 answer === "yes" ||
                 answer === "no" ||
@@ -438,19 +675,13 @@ function Access({
       <summary>Account &amp; permissions</summary>
       <div className="stack">
         <div>
-          <strong>
-            {account.admin
-              ? "Administrator"
-              : account.allowed
-                ? "Demo presenter"
-                : "Member"}
-          </strong>
+          <strong>{account.admin ? "Administrator" : "Demo presenter"}</strong>
           <p className="hint">
-            {!account.allowed
-              ? "You can save and preview enquiries. Calling requires presenter access."
-              : account.enabled
-                ? "Demo calling is on. Each paid call requires confirmation."
-                : "You have calling permission. Phone demos are switched off."}
+            All signed-in users can run browser voice demos for their saved
+            hospitals.{" "}
+            {account.allowed && account.enabled
+              ? "Telephone demo calling is also on. Each paid call requires confirmation."
+              : "Browser demos use your microphone and speakers."}
           </p>
         </div>
         <span>
@@ -542,8 +773,16 @@ export default function Enquiries() {
     (!chosen || stars ? active?.searches[0] : undefined);
   const running = active?.searches.find((s) => s.items.some(inFlight))?.id;
   const awaiting = active?.searches.some((s) => s.items.some(waitingForReport));
+  const browserAwaiting = active?.searches.some((s) =>
+    s.items.some(
+      (h) =>
+        h.browser &&
+        !h.browser.stale &&
+        ["reserved", "connected", "processing"].includes(h.browser.state),
+    ),
+  );
   useEffect(() => {
-    if (!running && !awaiting) return;
+    if (!running && !awaiting && !browserAwaiting) return;
     let loading = false;
     const timer = setInterval(async () => {
       if (loading || document.hidden) return;
@@ -557,7 +796,7 @@ export default function Enquiries() {
       loading = false;
     }, 5000);
     return () => clearInterval(timer);
-  }, [running, awaiting, reload]);
+  }, [running, awaiting, browserAwaiting, reload]);
   return (
     <>
       <Intro
@@ -693,6 +932,8 @@ export default function Enquiries() {
               search={search}
               allowed={active.allowed}
               enabled={active.enabled}
+              browserEnabled={active.browserEnabled}
+              browserStatus={active.browserStatus}
               reload={reload}
             />
           ) : (

@@ -1,6 +1,117 @@
 import { test, expect, type Page } from "@playwright/test";
 import type { Account, Saved } from "../lib/enquiries";
 import type { CareRecord } from "../lib/care";
+import { defaults } from "../lib/demo";
+
+test("signed-in Find hospitals prepares two cases and opens the first voice panel without starting audio", async ({
+  page,
+}) => {
+  const id = "81453a82-2308-4c44-bc0a-047a88111112";
+  const preferences = {
+    context: "Chest pain",
+    specialty: "Cardiology",
+    bed: "ICU",
+    coverage: "",
+    language: "English",
+    patientName: "Fixture Patient",
+    patientAge: 29,
+  };
+  const items = ["First Hospital", "Second Hospital"].map((name, i) => ({
+    id: "enquiry-" + i,
+    name,
+    position: i + 1,
+    state: "unsent",
+    answers: null,
+    updated: null,
+  }));
+  let saved = false,
+    voiceRequests = 0;
+  await page.route("**/api/enquiries*", (r) => {
+    if (
+      r.request().method() === "POST" &&
+      r.request().postDataJSON().action === "save"
+    ) {
+      const p = r.request().postDataJSON().preferences;
+      expect(p.patientName).toBe("Fixture Patient");
+      expect(p.patientAge).toBe(29);
+      saved = true;
+      return r.fulfill({ json: { id } });
+    }
+    return r.fulfill({
+      json: {
+        id: "81453a82-2308-4c44-bc0a-047a88111110",
+        admin: false,
+        allowed: false,
+        enabled: false,
+        browserEnabled: true,
+        browserStatus: "ready",
+        delegated: [],
+        searches: saved
+          ? [
+              {
+                id,
+                source: "google",
+                created: new Date().toISOString(),
+                preferences,
+                items,
+              },
+            ]
+          : [],
+      },
+    });
+  });
+  await page.route("**/api/browser-voice", (r) => {
+    voiceRequests++;
+    return r.fulfill({ status: 503, json: { error: "fixture" } });
+  });
+  await page.route("**/api/discovery", (r) => {
+    const body = r.request().postDataJSON();
+    expect(body.shortlistSize).toBe(2);
+    return r.fulfill({
+      json: {
+        source: "google",
+        plan: "",
+        location: "Fixture",
+        found: 3,
+        results: ["First Hospital", "Second Hospital", "Third Hospital"].map(
+          (name, i) => ({
+            id: "place-" + i,
+            name,
+            address: "Fixture",
+            area: "Fixture",
+            pin: "560103",
+            owner: "Private",
+            scope: "nearby",
+            distanceM: (i + 1) * 1000,
+            durationSec: (i + 1) * 60,
+          }),
+        ),
+        receipt: { payload: "fixture-top-two", signature: "fixture" },
+      },
+    });
+  });
+  await page.goto("/sign-in/");
+  await page.getByLabel("Email address").fill("tester@example.invalid");
+  await page.getByLabel("Password", { exact: true }).fill("fixture-password");
+  await page.getByRole("button", { name: "Sign in with email" }).click();
+  await expect(page).toHaveURL(/\/enquiries\//);
+  await page.evaluate(
+    (draft) => {
+      sessionStorage.setItem("setu.draft.v1", JSON.stringify(draft));
+      sessionStorage.setItem("setu.voice.flow", "top-two");
+    },
+    { ...defaults, ...preferences, location: "560103", who: "Myself" },
+  );
+  await page.goto("/search/discover/");
+  await expect(page).toHaveURL(new RegExp("request=" + id + "&voice=1"));
+  await expect(page.getByRole("dialog")).toContainText("First Hospital");
+  await expect(page.getByRole("dialog")).toContainText("Fixture Patient");
+  expect(saved).toBe(true);
+  expect(voiceRequests).toBe(0);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("table")).toContainText("Second Hospital");
+  await expect(page.getByRole("table")).not.toContainText("Third Hospital");
+});
 
 test.beforeEach(async ({ page, baseURL }) => {
   test.skip(
@@ -39,7 +150,23 @@ async function screens(page: Page, view: string) {
     await page.setViewportSize({ width, height });
     await page.evaluate(async () => {
       await document.fonts.ready;
-      await Promise.all(Array.from(document.images, (image) => image.decode()));
+      await Promise.all(
+        Array.from(document.images, async (image) => {
+          // Responsive srcSet can switch while decode is pending after a resize.
+          // Retry that cancellation, but still fail on an actually broken image.
+          for (let attempt = 0; attempt < 3; attempt++) {
+            try {
+              await image.decode();
+              return;
+            } catch (error) {
+              if (attempt === 2) throw error;
+              await new Promise<void>((resolve) =>
+                requestAnimationFrame(() => resolve()),
+              );
+            }
+          }
+        }),
+      );
     });
     if (view === "setu-login" || view === "setu-signup") {
       const controls = await page
@@ -247,7 +374,7 @@ test("profiles, preferences and private prefill across reloads", async ({
     .fill("fictional-passphrase");
   await button("Sign in with email").click();
   await page.getByText("Profiles & preferences", { exact: true }).click();
-  await button("Create a profile").click();
+  await button("Add profile").click();
   await page.getByLabel("Nickname").fill("Papa");
   for (const [field, value] of [
     ["Relationship", "Father"],
@@ -273,19 +400,23 @@ test("profiles, preferences and private prefill across reloads", async ({
     .getByRole("article")
     .getByRole("button", { name: "Find care" })
     .click();
-  await expect(page.getByLabel("Who needs help?")).toHaveValue(
+  await expect(page.getByLabel("Use a saved profile (Optional)")).toHaveValue(
     saved.settings.people[0].id,
   );
-  await expect(page.getByLabel("Patient location")).toHaveValue("");
-  await page.getByLabel("Patient location").fill("560103");
+  await expect(page.getByLabel("Patient’s location")).toHaveValue("");
+  await page.getByLabel("Patient’s location").fill("560103");
   await page.getByText("Continue →").click();
-  await expect(page.getByLabel("Emergency context")).toHaveValue("");
-  await page.getByLabel("Emergency context").selectOption("Not sure");
+  await expect(
+    page.getByRole("checkbox", { name: "Not sure", exact: true }),
+  ).not.toBeChecked();
+  await page.getByRole("checkbox", { name: "Not sure", exact: true }).check();
   await page.getByText("Continue →").click();
-  await expect(page.getByLabel("Health coverage")).toHaveValue("Activ One");
-  await expect(page.getByLabel("Hospital preference")).toHaveValue(
-    "Private first",
-  );
+  await expect(
+    page.getByLabel("Health card or insurance (Optional)"),
+  ).toHaveValue("Activ One");
+  await expect(
+    page.getByRole("checkbox", { name: "All hospitals", exact: true }),
+  ).toBeChecked();
   let sent: unknown;
   await page.route("**/api/discovery", async (route) => {
     sent = route.request().postDataJSON();
@@ -297,7 +428,10 @@ test("profiles, preferences and private prefill across reloads", async ({
       },
     });
   });
-  await page.getByText("Continue without insurance").click();
+  await page.getByLabel("Health card or insurance (Optional)").selectOption("");
+  await page
+    .getByRole("button", { name: "Find hospitals →", exact: true })
+    .click();
   await expect(page.getByLabel("Opening language")).toHaveValue("Hindi");
   expect(sent).toEqual({
     action: "search",
@@ -305,6 +439,8 @@ test("profiles, preferences and private prefill across reloads", async ({
     preference: "Private first",
     plan: "",
     directoryOnly: false,
+    expanded: true,
+    shortlistSize: 2,
   });
   await page.goto("/profiles/");
   await button("Edit").click();
@@ -481,7 +617,9 @@ test("only an administrator sees the read-only provider check", async ({
   await page.getByRole("button", { name: "Sign in with email" }).click();
   await page.getByText("Account & permissions").click();
   await expect(page.getByText("Administrator", { exact: true })).toBeVisible();
-  await expect(page.getByText(/You have calling permission/)).toBeVisible();
+  await expect(
+    page.getByText(/Browser demos use your microphone and speakers/),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Check setup" }).click();
   await expect(page.getByText("Exotel returned no ExoPhones.")).toBeVisible();
   await screens(page, "setu-setup");
@@ -595,7 +733,7 @@ test("members preview a saved case without dialling and a presenter can confirm 
   await expect(star).toHaveAttribute("aria-pressed", "false");
   await page.reload();
   await page.getByText("Account & permissions").click();
-  await expect(page.getByText("Member", { exact: true })).toBeVisible();
+  await expect(page.getByText("Demo presenter", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Check setup" })).toHaveCount(
     0,
   );

@@ -17,6 +17,17 @@ test("exported navigation payloads resolve for nested routes", async ({
   }
 });
 
+async function rehearse(page: Page) {
+  await page.evaluate(() => {
+    const request = JSON.parse(sessionStorage.getItem("setu.draft.v1")!);
+    if (request.bed === "ICU") request.bed = "ICU bed";
+    sessionStorage.setItem(
+      "setu.search.v1",
+      JSON.stringify({ request, started: 0, selected: [] }),
+    );
+  });
+  await page.goto("/search/progress/");
+}
 async function checkWidth(page: Page) {
   expect(
     await page.evaluate(() => document.body.scrollWidth),
@@ -34,20 +45,23 @@ test("guest request, live results, refresh, comparison and details", async ({
   page.on("pageerror", (e) => errors.push(e.message));
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/");
-  await page.getByText("Find emergency care →").click();
-  await page.getByText("Try Bellandur, Bengaluru").click();
-  await expect(page.getByLabel("Patient location")).toHaveValue(
-    "Bellandur, Bengaluru",
-  );
-  await page.getByLabel("Who needs help?").selectOption("Myself");
+  await page.getByText("Find Emergency Care →").click();
+  await expect(page.getByRole("button", { name: /^Try / })).toHaveCount(0);
+  await page.getByLabel("Patient’s location").fill("560103");
+  await page.getByRole("radio", { name: "Myself", exact: true }).check();
   await page.getByText("Continue →").click();
-  await page.getByLabel("Emergency context").selectOption("Road accident");
-  await page.getByLabel("Bed type").selectOption("ICU bed");
+  await page
+    .getByRole("checkbox", { name: "Road accident", exact: true })
+    .check();
+  await page.getByRole("radio", { name: "ICU", exact: true }).check();
   await page.getByText("Continue →").click();
-  await page.getByLabel("Required specialty").selectOption("Trauma care");
-  await page.getByLabel("Health coverage").selectOption("Swasthya Sathi");
-  await page.getByLabel("Simulated enquiries").check();
-  await page.getByText("Find hospitals →").click();
+  await page
+    .getByRole("radio", { name: "Emergency & Trauma", exact: true })
+    .check();
+  await page
+    .getByLabel("Health card or insurance (Optional)")
+    .selectOption("Swasthya Sathi");
+  await rehearse(page);
   await expect(page.getByText("ICU bed reported available")).toBeVisible({
     timeout: 11000,
   });
@@ -76,7 +90,9 @@ test("guest request, live results, refresh, comparison and details", async ({
   await checkWidth(page);
   await capture(page, "compare-mobile");
   await page.getByRole("button", { name: "Try WhatsApp update" }).click();
-  await expect(page.getByRole("dialog")).toContainText("sample hospital comparison");
+  await expect(page.getByRole("dialog")).toContainText(
+    "sample hospital comparison",
+  );
   await page.keyboard.press("Escape");
   await page.getByText("View Lakeview Medical Centre").click();
   await expect(page.getByText("Latest hospital response")).toBeVisible();
@@ -102,12 +118,11 @@ test("caregiver search keeps early replies after cancellation", async ({
   await page.goto("/");
   await page.getByRole("link", { name: "Help someone else" }).click();
   await page.getByText("Try Kolkata, West Bengal").click();
-  await expect(page.getByLabel("Patient location")).toHaveValue(
+  await expect(page.getByLabel("Patient’s location")).toHaveValue(
     "Kolkata, West Bengal",
   );
-  await page.getByLabel("Emergency context").selectOption("Not sure");
-  await page.getByLabel("Simulated enquiries").check();
-  await page.getByText("Start request →").click();
+  await page.getByRole("checkbox", { name: "Not sure", exact: true }).check();
+  await rehearse(page);
   await expect(
     page.getByText("Riverside Medical College").first(),
   ).toBeVisible();
@@ -135,7 +150,7 @@ test("sample upload, preview, persistence, editing and deletion", async ({
 }) => {
   await page.goto("/wallet/");
   await page.getByText("Add health document →").click();
-  const file = page.getByLabel("Choose sample file");
+  const file = page.getByLabel("Choose document");
   await file.setInputFiles({
     name: "example.txt",
     mimeType: "text/plain",
@@ -143,22 +158,33 @@ test("sample upload, preview, persistence, editing and deletion", async ({
   });
   await expect(page.locator("main [role=alert]")).toContainText("non-empty");
   await file.setInputFiles("public/art/hero.png");
-  await expect(page.getByAltText("Selected sample document")).toBeVisible();
-  await page.getByLabel("Scheme or insurer").fill("Test scheme");
-  await page.getByText("Save reviewed information").click();
+  await expect(page.getByAltText("Selected document")).toBeVisible();
+  await page
+    .getByRole("combobox", { name: "Document type", exact: true })
+    .selectOption("Government health card");
+  await page.getByLabel("Name of insured person").fill("Test Person");
+  await page.getByLabel("Card or policy number").fill("TEST-123");
+  await page
+    .getByLabel("Health scheme or insurance provider")
+    .fill("Test scheme");
+  await page.getByText("Save to Health Wallet").click();
   await expect(page.getByText("Test scheme")).toBeVisible();
   await page.reload();
   await page.getByText("Review details").click();
   await expect(page.getByText("hero.png")).toBeVisible();
-  await page.getByLabel("Beneficiary").fill("New sample");
-  await page.getByText("Save reviewed information").click();
+  await page.getByLabel("Name of insured person").fill("New sample");
+  await page.getByText("Save to Health Wallet").click();
   await expect(page.getByText("Beneficiary: New sample")).toBeVisible();
   await page.getByText("Delete", { exact: true }).click();
-  await page.getByText("Delete sample").click();
+  await page.getByText("Delete document").click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.getByText("Example card", { exact: false })).toBeVisible();
+  await expect(
+    page.getByText("No health cards or insurance documents saved yet."),
+  ).toBeVisible();
   await page.reload();
-  await expect(page.getByText("Example card", { exact: false })).toBeVisible();
+  await expect(
+    page.getByText("No health cards or insurance documents saved yet."),
+  ).toBeVisible();
   await expect(page.getByText("Test scheme")).toHaveCount(0);
 });
 test("geolocation, optional upload then continue without insurance", async ({
@@ -173,21 +199,31 @@ test("geolocation, optional upload then continue without insurance", async ({
   await context.grantPermissions(["geolocation"]);
   await context.setGeolocation({ latitude: 12.9331, longitude: 77.678 });
   await page.goto("/emergency/");
-  await page.getByText("Use current location").click();
-  await expect(page.getByLabel("Patient location")).toHaveValue(
+  await page.getByText("Use my current location").click();
+  await expect(page.getByLabel("Patient’s location")).toHaveValue(
     "12.9331, 77.6780",
   );
-  await page.getByLabel("Who needs help?").selectOption("Family member");
+  await page
+    .getByRole("radio", { name: "Family or friend", exact: true })
+    .check();
   await page.getByText("Continue →").click();
-  await page.getByLabel("Emergency context").selectOption("Other emergency");
+  await page.getByRole("checkbox", { name: "Other", exact: true }).check();
   await page.getByText("Continue →").click();
-  await page.getByText("Add sample coverage card").click();
-  await page.getByText("Save reviewed information").click();
-  await expect(page.getByLabel("Health coverage")).toHaveValue(
-    "Swasthya Sathi",
-  );
-  await page.getByLabel("Simulated enquiries").check();
-  await page.getByText("Continue without insurance").click();
+  await page.getByText("+ Add health card or insurance").click();
+  await page
+    .getByRole("combobox", { name: "Document type", exact: true })
+    .selectOption("Government health card");
+  await page.getByLabel("Name of insured person").fill("Test Person");
+  await page
+    .getByLabel("Health scheme or insurance provider")
+    .fill("Swasthya Sathi");
+  await page.getByLabel("Card or policy number").fill("TEST-123");
+  await page.getByText("Save to Health Wallet").click();
+  await expect(
+    page.getByLabel("Health card or insurance (Optional)"),
+  ).toHaveValue("Swasthya Sathi");
+  await page.getByLabel("Health card or insurance (Optional)").selectOption("");
+  await rehearse(page);
   await expect(page.getByText("Enquiry activity")).toBeVisible();
   await page.getByText("Cancel remaining enquiries").click();
   await expect(
@@ -201,10 +237,14 @@ test("geolocation, optional upload then continue without insurance", async ({
   ).toBe("");
 });
 
-test("guest navigation stays open when Identity is unavailable", async ({ page }) => {
+test("guest navigation stays open when Identity is unavailable", async ({
+  page,
+}) => {
   await page.goto("/sign-in/");
   await expect(page.getByText("Send OTP")).toHaveCount(0);
-  await expect(page.getByText(/Account sign-in is currently unavailable/)).toBeVisible();
+  await expect(
+    page.getByText(/Account sign-in is currently unavailable/),
+  ).toBeVisible();
   await page.getByText("Continue as guest").click();
   await expect(
     page.getByRole("heading", { name: "Where is care needed?" }),
@@ -217,7 +257,12 @@ test("responsive screens, navigation, artwork and direct access", async ({
   await page.setViewportSize({ width: 320, height: 710 });
   await page.goto("/");
   await page.getByLabel("Open menu").click();
-  await page.getByText("FAQ", { exact: true }).click();
+  await page
+    .locator("header")
+    .getByRole("button", { name: "Ask SETU" })
+    .click();
+  await page.keyboard.press("Escape");
+  await page.goto("/#faq");
   await expect(page.locator("#faq")).toBeInViewport();
   for (const route of [
     "/",
@@ -287,9 +332,8 @@ test("a failed or malformed update never advances the dashboard", async ({
     if (step === 3) return route.continue();
     return route.abort("failed");
   });
-  await page.getByLabel("Emergency context").selectOption("Not sure");
-  await page.getByLabel("Simulated enquiries").check();
-  await page.getByText("Start request →").click();
+  await page.getByRole("checkbox", { name: "Not sure", exact: true }).check();
+  await rehearse(page);
   await expect(page.locator("main [role=alert]")).toContainText(
     "Updates paused",
   );
@@ -314,6 +358,52 @@ test("a failed or malformed update never advances the dashboard", async ({
   await expect(page.getByText("Bed reported available")).toBeVisible({
     timeout: 11000,
   });
+});
+
+test("care network replays and responds to a change in motion preference", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  const replay = page.getByRole("button", { name: /Replay the care network/ });
+  await expect(page.locator(".network-stop")).toHaveCount(5);
+  await expect(page.locator(".travellers")).toBeVisible();
+  await replay.click();
+  // Sample the phone's pulse relative to its own diameter, independent of zoom.
+  const pulse = await page
+    .locator(".network-stop")
+    .first()
+    .evaluate((el) => {
+      const restingWidth = el.getBoundingClientRect().width;
+      return new Promise<boolean>((resolve) => {
+        const end = performance.now() + 2000;
+        function frame() {
+          if (el.getBoundingClientRect().width > restingWidth * 1.04)
+            resolve(true);
+          else if (performance.now() > end) resolve(false);
+          else requestAnimationFrame(frame);
+        }
+        frame();
+      });
+    });
+  expect(pulse).toBe(true);
+  const art = page.locator(".service-grid > article");
+  await art.scrollIntoViewIfNeeded();
+  await expect(art).toHaveClass(/arrived/);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(replay).toBeHidden();
+  await expect(page.locator(".travellers")).toHaveCount(0);
+  await expect(art).not.toHaveClass(/arrived/);
+  await expect(page.locator(".network-stop")).toHaveCount(5);
+  await expect(page.locator(".hero h1 svg")).toHaveCSS(
+    "animation-name",
+    "none",
+  );
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect(replay).toBeVisible();
+  await expect(art).toHaveClass(/arrived/);
+  await checkWidth(page);
 });
 
 test("keyboard navigation, reduced motion and WhatsApp privacy", async ({

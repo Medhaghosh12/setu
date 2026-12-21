@@ -15,6 +15,8 @@ The wallet supports fictional PDFs, JPGs and PNGs up to 5 MB, plus manual review
 
 ## Accounts and enquiries
 
+Browser voice roleplay is implemented for saved hospital comparisons. An authorised presenter can speak as each hospital's admissions desk through ElevenLabs. Each conversation has independent result storage, signed callback verification and bounded server-side recovery. The [presenter preview](https://browser-voice--setu-care-demo.netlify.app/enquiries/) has passed runtime schema, agent access and token issuance checks. A live microphone conversation still needs verification. See [browser voice setup](docs/browser-voice-setup.md) for provider settings and the pending webhook connection.
+
 Netlify Identity verifies users. Choose **Open** under Identity → Registration to allow public sign-up and enable Google under External providers. The page checks these settings on load. Users can register with email and password when email is enabled, then follow the email confirmation link if required. Switching back to **Invite only** hides public registration and preserves existing account sign-in and invitations.
 
 Assign the Identity role `setu-admin` only to the trusted presenter. Sign in again after role changes to refresh the session. An admin can grant and revoke calling access under **Account & permissions** using a trusted member's ID. Each member must open their account once to create a profile. New profiles have no calling permission.

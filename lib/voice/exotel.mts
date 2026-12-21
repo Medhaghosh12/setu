@@ -1,4 +1,13 @@
+import {
+  emergencies,
+  wards,
+  supports,
+  bloodGroups,
+  hospitalTypes,
+  specialists,
+} from "../request-options.ts";
 import type { RequestData } from "../demo.ts";
+import { validPatientDetails } from "../patient-details.ts";
 import { plans, type Facility } from "../discovery/types.ts";
 
 // A server-owned, active demo enquiry. Never build this from the webhook body
@@ -6,7 +15,21 @@ import { plans, type Facility } from "../discovery/types.ts";
 export type DemoEnquiry = {
   callSid: string;
   facility: Pick<Facility, "name">;
-  request: Pick<RequestData, "context" | "specialty" | "bed" | "coverage">;
+  request: Pick<RequestData, "context" | "specialty" | "bed" | "coverage"> &
+    Partial<
+      Pick<
+        RequestData,
+        | "emergencies"
+        | "emergencyDetail"
+        | "support"
+        | "bloodGroup"
+        | "hospitalTypes"
+        | "budget"
+        | "hospitalType"
+        | "patientName"
+        | "patientAge"
+      >
+    >;
   language: "English" | "Hindi";
 };
 
@@ -53,6 +76,7 @@ export function sessionStart(callSid: string, active: DemoEnquiry | null) {
 export function practiceCase(active: Omit<DemoEnquiry, "callSid">) {
   const { facility, request, language } = active;
   if (typeof facility?.name !== "string" || !request) return null;
+  if (!validPatientDetails(request)) return null;
   const branch = facility.name.trim().normalize("NFC");
   const { context, specialty, bed, coverage } = request;
   if (
@@ -60,13 +84,52 @@ export function practiceCase(active: Omit<DemoEnquiry, "callSid">) {
     !/\p{L}/u.test(branch) ||
     branch.replace(/[^\p{Nd}]/gu, "").length >= 7 ||
     !["English", "Hindi"].includes(language) ||
-    !situations.includes(context) ||
-    !specialties.includes(specialty) ||
-    !beds.includes(bed) ||
-    !coverageOptions.includes(coverage)
+    ![...situations, ...emergencies].includes(context) ||
+    !(
+      [...specialties, ...specialists].includes(specialty) ||
+      /^[\p{L}\p{M} &().,'/–-]{1,80}$/u.test(specialty)
+    ) ||
+    ![...beds, ...wards].includes(bed) ||
+    !(
+      coverageOptions.includes(coverage) ||
+      (typeof coverage === "string" &&
+        /^[\p{L}\p{M}\p{N} &().,’–—/'-]{1,80}$/u.test(coverage) &&
+        coverage.replace(/[^\p{Nd}]/gu, "").length < 7)
+    )
   )
     return null;
 
+  if (
+    (request.emergencies &&
+      (!Array.isArray(request.emergencies) ||
+        request.emergencies.length > 15 ||
+        request.emergencies.some((x) => !emergencies.includes(x)))) ||
+    (request.support &&
+      (!Array.isArray(request.support) ||
+        request.support.length > 3 ||
+        request.support.some((x) => !supports.includes(x)))) ||
+    (request.bloodGroup && !bloodGroups.includes(request.bloodGroup)) ||
+    (request.hospitalTypes &&
+      (!Array.isArray(request.hospitalTypes) ||
+        request.hospitalTypes.length > 4 ||
+        request.hospitalTypes.some((x) => !hospitalTypes.includes(x)))) ||
+    (request.emergencyDetail &&
+      (typeof request.emergencyDetail !== "string" ||
+        request.emergencyDetail.length > 300)) ||
+    (request.budget && !/^(unlimited|[0-9]{1,8})$/.test(request.budget))
+  )
+    return null;
+  const reported = [
+    !context || ["Not sure", "Other emergency"].includes(context)
+      ? ""
+      : request.emergencies?.join(", ") || context,
+    request.emergencyDetail,
+    request.support?.join(", "),
+    request.support?.includes("Blood availability") && request.bloodGroup
+      ? "Reported blood group (unverified): " + request.bloodGroup
+      : "",
+    request.hospitalType ? "Hospital category: " + request.hospitalType : "",
+  ];
   const greeting =
     language === "Hindi"
       ? "नमस्ते, मैं सेतु की एआई असिस्टेंट हूँ। ये एक डेमो कॉल है। क्या आप " +
@@ -85,13 +148,14 @@ export function practiceCase(active: Omit<DemoEnquiry, "callSid">) {
           setu_mode: "SETU_DEMO",
           hospital_name: branch,
           language,
-          emergency_context:
-            !context || context === "Not sure" || context === "Other emergency"
-              ? "NONE"
-              : context,
-          specialty: specialty || "NONE",
-          bed_type: bed || "ANY",
-          insurance_plan: coverage || "NONE",
+          emergency_context: reported.filter(Boolean).join("; ") || "NONE",
+          specialty: ["Not sure", "Other"].includes(specialty)
+            ? "NONE"
+            : specialty || "NONE",
+          bed_type: bed === "Not sure" ? "ANY" : bed || "ANY",
+          insurance_plan: ["No health insurance", "Not sure"].includes(coverage)
+            ? "NONE"
+            : coverage || "NONE",
         },
       },
     },

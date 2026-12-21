@@ -51,6 +51,11 @@ function Editor({ record, email }: { record: CareRecord; email?: string }) {
   }
   async function commit(settings: CareSettings, note: string) {
     if (busy) return;
+    settings = {
+      ...settings,
+      updateLanguage:
+        settings.updateLanguage || saved.settings.updateLanguage || "English",
+    };
     clear();
     if (!validSettings(settings)) {
       warn(
@@ -103,8 +108,8 @@ function Editor({ record, email }: { record: CareRecord; email?: string }) {
     <div className="people-layout">
       <section aria-labelledby="people-title">
         <div className="flex flex-wrap gap-4 items-center justify-between">
-          <h2 id="people-title">People I care for</h2>
-          {people.length < maxPeople && (
+          <h2 id="people-title">My Care Profiles</h2>
+          {people.length > 0 && people.length < maxPeople && (
             <button
               className="text-link"
               disabled={busy}
@@ -125,13 +130,13 @@ function Editor({ record, email }: { record: CareRecord; email?: string }) {
           )}
         </div>
         <p className="hint">
-          Use fictional nicknames and sample plans only. Each search starts with
-          fresh emergency details.
+          Save your loved ones’ details for quicker access during emergencies.
+          Each search starts with fresh emergency details.
         </p>
         {people.length === 0 && (
           <div className="people-empty">
             <UsersRound size={42} aria-hidden="true" />
-            <h3>Who do you help most often?</h3>
+            <h3>Who do you care for?</h3>
             <p>
               Save their plan, hospital preference and opening language for the
               next enquiry.
@@ -144,7 +149,7 @@ function Editor({ record, email }: { record: CareRecord; email?: string }) {
                 edit(blankPerson("Myself"));
               }}
             >
-              Create a profile <ArrowRight size={18} />
+              Add profile <ArrowRight size={18} />
             </button>
           </div>
         )}
@@ -198,7 +203,7 @@ function Editor({ record, email }: { record: CareRecord; email?: string }) {
       </section>
       <aside className="people-contact">
         <div className="eyebrow">Contact preferences</div>
-        <h3>Enquiry updates</h3>
+        <h3>Stay informed</h3>
         {email && <p>{email}</p>}
         <Field label="Preferred update method">
           <select
@@ -216,12 +221,30 @@ function Editor({ record, email }: { record: CareRecord; email?: string }) {
             ))}
           </select>
         </Field>
+        <Field label="Preferred language for updates">
+          <select
+            value={saved.settings.updateLanguage || "English"}
+            onChange={(e) =>
+              void commit(
+                {
+                  ...saved.settings,
+                  updateLanguage: e.target.value as "English" | "Hindi",
+                },
+                "Update language saved.",
+              )
+            }
+          >
+            <option>English</option>
+            <option>Hindi</option>
+          </select>
+        </Field>
         <p className="hint">
-          This saves a preference only. WhatsApp updates are in demo mode.
-          Each recipient will need to opt in before automatic delivery.
+          This saves a preference only. Automatic WhatsApp and email delivery
+          are not connected. Each recipient will need to opt in before automatic
+          delivery.
         </p>
         <Link className="text-link" href="/wallet/">
-          Health wallet on this device <ArrowRight size={17} />
+          View Health Wallet → <ArrowRight size={17} />
         </Link>
       </aside>
       {editing && (

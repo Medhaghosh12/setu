@@ -6,14 +6,15 @@ import { Field } from "./Ui";
 import type { Receipt } from "@/lib/enquiries";
 import { api } from "@/lib/enquiry-client";
 import type { RequestData } from "@/lib/demo";
-import { plans } from "@/lib/discovery/types";
 
 export function SaveShortlist({
   receipt,
   draft,
+  refresh,
 }: {
   receipt?: Receipt;
   draft: RequestData;
+  refresh?: () => void;
 }) {
   const user = useIdentity();
   const [language, choose] = useState(draft.language ?? "English");
@@ -22,31 +23,44 @@ export function SaveShortlist({
   if (user === undefined) return null;
   if (!user)
     return (
-      <Link className="text-link" href="/sign-in/">
-        Sign in to save future searches →
-      </Link>
+      <div className="stack border-t border-line pt-5">
+        <h3>Hear SETU enquire</h3>
+        <p className="hint">
+          Sign in to save these hospitals and answer SETU’s voice questions as a
+          demo receptionist. You can compare listings without signing in.
+        </p>
+        <Link
+          className="btn outline-btn"
+          href="/sign-in/?next=%2Fsearch%2Fdiscover%2F"
+        >
+          Sign in for voice enquiries
+        </Link>
+      </div>
     );
   if (!receipt)
     return (
-      <p className="hint">
-        Saving is unavailable for this search. You can still compare listings.
-      </p>
+      <div className="stack">
+        <p className="hint">
+          This search could not be prepared for saving. You can still compare
+          listings.
+        </p>
+        {refresh && (
+          <button className="btn outline-btn" onClick={refresh}>
+            Retry shortlist preparation
+          </button>
+        )}
+      </div>
     );
   const { context, specialty, bed, coverage } = draft;
-  const plan = [...plans, "Private insurance"].includes(coverage)
-    ? coverage
-    : "";
   return (
     <div className="stack border-t border-line pt-5">
-      <h3>Save for a demo enquiry</h3>
+      <h3>Continue with voice enquiries</h3>
       <p className="hint">
-        Save these listings and the selected fictional care preferences to your
+        Save the first five listings and the selected care preferences to your
         account. Your exact location and wallet files stay out of the saved
         request. Saving won’t make a call.
       </p>
-      {coverage && !plan && (
-        <p className="hint">Your custom coverage label will be omitted.</p>
-      )}
+
       <Field label="Opening language">
         <select
           value={language}
@@ -68,10 +82,18 @@ export function SaveShortlist({
             const { id } = await api<{ id: string }>({
               action: "save",
               preferences: {
+                emergencies: draft.emergencies,
+                emergencyDetail: draft.emergencyDetail,
+                support: draft.support,
+                bloodGroup: draft.bloodGroup,
+                hospitalTypes: draft.hospitalTypes,
+                budget: draft.budget,
+                patientName: draft.patientName?.trim(),
+                patientAge: draft.patientAge,
                 context,
                 specialty,
                 bed,
-                coverage: plan,
+                coverage,
                 language,
               },
               receipt,

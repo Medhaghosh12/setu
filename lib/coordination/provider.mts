@@ -72,15 +72,16 @@ export const validSid = (s: unknown): s is string =>
 export async function place(
   id: string,
   key: string | undefined,
+  send = fetch,
 ): Promise<Listing | null> {
   if (!key || !/^[\w-]{1,256}$/.test(id)) return null;
   try {
-    const response = await fetch(
+    const response = await send(
       "https://places.googleapis.com/v1/places/" + id,
       {
         headers: {
           "X-Goog-Api-Key": key,
-          "X-Goog-FieldMask": "id,displayName,attributions",
+          "X-Goog-FieldMask": "id,displayName,attributions,nationalPhoneNumber,googleMapsUri",
         },
         signal: AbortSignal.timeout(3000),
         redirect: "error",
@@ -91,6 +92,8 @@ export async function place(
     if (row.id !== id || typeof row.displayName?.text !== "string") return null;
     return {
       name: row.displayName.text,
+      phone: typeof row.nationalPhoneNumber === "string" && /^[+\d\s()-]{6,30}$/.test(row.nationalPhoneNumber) ? row.nationalPhoneNumber : undefined,
+      maps: typeof row.googleMapsUri === "string" && /^https:\/\/(?:(?:www\.)?google\.com\/maps(?:[/?]|$)|maps\.google\.com\/(?:[?]|$)|maps\.app\.goo\.gl\/)/.test(row.googleMapsUri) ? row.googleMapsUri : undefined,
       attribution: row.attributions
         ?.map((a: { provider: string }) => a.provider)
         .filter(Boolean),
@@ -113,10 +116,11 @@ export async function dispatch(
   // Verify the selected case before consuming an attempt or placing a paid call.
   // reserve() rechecks permissions and availability atomically after the lookup.
   const [row] = await sql<{
+    hospital_type: string | null;
     directory_name: string | null;
     facility_id: string;
     preferences: Preferences;
-  }>`select h.directory_name,h.facility_id,r.preferences
+  }>`select h.hospital_type,h.directory_name,h.facility_id,r.preferences
     from hospital_enquiries h join search_requests r on h.request_id=r.id
     join profiles p on p.id=r.owner_id
     where h.id=${id} and p.id=${actor.id} and (${actor.admin} or p.can_call)
@@ -127,7 +131,10 @@ export async function dispatch(
     !name ||
     !practiceCase({
       facility: { name },
-      request: row.preferences,
+      request: {
+        ...row.preferences,
+        hospitalType: row.hospital_type || undefined,
+      },
       language: row.preferences.language,
     })
   )

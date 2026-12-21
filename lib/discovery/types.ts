@@ -8,7 +8,13 @@ export const plans = [
   "ReAssure 2.0 / 3.0",
 ] as const;
 export type Point = { latitude: number; longitude: number };
-export type Query = { location: string; plan: string; preference: string };
+export type Query = {
+  location: string;
+  plan: string;
+  preference: string;
+  expanded?: boolean;
+  radiusM?: number;
+};
 export type Evidence = {
   directory: string;
   date: string;
@@ -27,6 +33,9 @@ export type Facility = {
   phone?: string;
   website?: string;
   maps?: string;
+  rating?: number;
+  reviewCount?: number;
+  reviewsUrl?: string;
   attribution?: string[];
   distanceM?: number;
   durationSec?: number;
@@ -35,6 +44,7 @@ export type Facility = {
   evidence?: Evidence;
 };
 export type Discovery = {
+  categoryUnconfirmed?: boolean;
   receipt?: import("../enquiries").Receipt;
   source: "google" | "directory";
   location: string;

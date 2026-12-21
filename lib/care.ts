@@ -12,6 +12,10 @@ export const relations = [
 export const ownerships = ["Government / charitable first", "Private first"];
 export const coverages = [...plans, "Private insurance"];
 export const recipients = [
+  "SETU Dashboard only",
+  "WhatsApp",
+  "Email",
+  "WhatsApp & Email",
   "Account only",
   "Ask me on WhatsApp",
   "Ask another recipient",
@@ -28,6 +32,7 @@ export type Person = {
 export type CareSettings = {
   people: Person[];
   updates: (typeof recipients)[number];
+  updateLanguage?: "English" | "Hindi";
 };
 export type CareRecord = {
   owner: string;
@@ -53,7 +58,11 @@ export function validSettings(value: unknown): value is CareSettings {
   const settings = value as CareSettings;
   if (
     !settings ||
-    Object.keys(settings).sort().join() !== "people,updates" ||
+    Object.keys(settings).some(
+      (k) => !["people", "updates", "updateLanguage"].includes(k),
+    ) ||
+    (settings.updateLanguage !== undefined &&
+      !["English", "Hindi"].includes(settings.updateLanguage)) ||
     !recipients.includes(settings.updates) ||
     !Array.isArray(settings.people) ||
     settings.people.length > maxPeople

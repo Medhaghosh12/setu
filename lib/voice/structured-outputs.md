@@ -16,6 +16,12 @@ Use this instruction with each field description.
 | `approval` | Classification | Is prior authorisation required for cashless admission? A request for an ID document alone leaves this unknown. |
 | `cashless_deposit` | Classification | Did the recipient say the deposit also applies to cashless admissions? An amount alone leaves this unknown. |
 | `deposit` | Extraction, integer | Single estimated initial deposit in whole Indian rupees. Convert “10k” or “दस हज़ार” to 10000. Only an explicit zero or no deposit means 0. Omit ranges, conflicting amounts, bills, policy numbers, budgets and unknowns. |
+| `ventilator` | Classification | Is specifically requested ventilator support available now? Omit when not requested. |
+| `oxygen` | Classification | Is specifically requested oxygen support available now? Omit when not requested. |
+| `blood` | Classification | Did the hospital confirm the requested blood support? A reported blood group is unverified and does not establish compatibility. |
+| `estimated_cost` | Extraction, integer | Single explicit estimated treatment cost in whole INR, separate from the initial deposit. Omit conditional, ranged or conflicting amounts. Skip for government hospitals. |
+
+The new fields and updated prompt are local definitions until rolled out to the provider. Existing records without them remain unknown. The server ignores deposit/cost outputs for a verified government branch and ignores resource outputs when that resource was not requested.
 
 ## Rehearsal checks
 

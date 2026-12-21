@@ -81,8 +81,22 @@
   flex: 1;
   background: white;
 }
-.run-progress li.seen {
+.run-progress li::before {
+  content: "";
+  display: block;
+  height: 100%;
+  border-radius: inherit;
   background: var(--color-purple);
+  transform-origin: left;
+  transform: scaleX(0);
+}
+.run-progress li.seen::before {
+  transform: scaleX(1);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .run-progress li::before {
+    transition: transform 280ms var(--ease-settle);
+  }
 }
 .run-actions {
   margin-top: 30px;

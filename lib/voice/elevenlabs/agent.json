@@ -1,0 +1,21 @@
+{
+  "agent_id": "agent_3801maabwddwfs5bb311p544yk6t",
+  "name": "SETU Browser Demo",
+  "version_id": "agtvrsn_2401madcxj8eeb2v557taw2wdw9x",
+  "llm": "gpt-5.4-mini",
+  "voice_id": "ftDdhfYtmfGP0tFlBYA1",
+  "voice_name": "Alisha - Soft and Engaging",
+  "languages": [
+    "en",
+    "hi",
+    "bn",
+    "kn",
+    "ta"
+  ],
+  "max_duration_seconds": 180,
+  "daily_limit": -1,
+  "agent_concurrency_limit": 1,
+  "authentication_required": true,
+  "audio_recording": false,
+  "retention_days": 1
+}

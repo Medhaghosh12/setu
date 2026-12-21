@@ -25,6 +25,26 @@ import {
   type Settings,
 } from "@netlify/identity";
 
+function rememberSearch() {
+  if (
+    new URLSearchParams(location.search).get("next") === "/search/discover/"
+  ) {
+    try {
+      sessionStorage.setItem("setu.signin.return", "/search/discover/");
+    } catch {}
+  }
+}
+function finishSignIn() {
+  let search =
+    new URLSearchParams(location.search).get("next") === "/search/discover/";
+  try {
+    search ||=
+      sessionStorage.getItem("setu.signin.return") === "/search/discover/";
+    sessionStorage.removeItem("setu.signin.return");
+  } catch {}
+  location.replace(search ? "/search/discover/" : "/enquiries/");
+}
+
 export default function SignIn() {
   const [settings, setSettings] = useState<Settings | null>();
   const [mode, change] = useState<
@@ -38,6 +58,7 @@ export default function SignIn() {
   const started = useRef(false);
   useEffect(() => {
     if (started.current) return;
+    rememberSearch();
     started.current = true;
     async function start() {
       try {
@@ -48,7 +69,7 @@ export default function SignIn() {
         } else if (callback?.type === "recovery") {
           change("recovery");
         } else if (callback?.user || (await getUser())) {
-          location.replace("/enquiries/");
+          finishSignIn();
           return;
         } else if (location.hash.includes("error_description")) throw Error();
       } catch {
@@ -108,7 +129,7 @@ export default function SignIn() {
         await acceptInvite(invite.current, password);
       else if (mode === "recovery") await updateUser({ password });
       else await login(address, password);
-      location.replace("/enquiries/");
+      finishSignIn();
     } catch {
       warn(
         registering

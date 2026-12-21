@@ -35,13 +35,21 @@ function sign(payload: string, key: string) {
   return createHmac("sha256", key).update(payload).digest("base64url");
 }
 // Only sign server-discovered listings. No patient coordinates, phones or Google names.
-export function issue(result: Discovery, key: string): Receipt {
+export function issue(result: Discovery, key: string, limit = 5): Receipt {
   const payload = JSON.stringify({
     id: randomUUID(),
     expires: Date.now() + 1800000,
     source: result.source,
-    listings: result.results.map((r) => ({
+    listings: result.results.slice(0, limit === 2 ? 2 : 5).map((r) => ({
       facility: r.id,
+      hospitalType: [
+        "Government",
+        "Charitable",
+        "Private",
+        "Nursing homes",
+      ].includes(r.owner)
+        ? r.owner
+        : null,
       name: result.source === "directory" ? r.name : null,
     })),
   });
@@ -71,8 +79,24 @@ export async function save(
     throw new Rejected("expired", 409);
   if (
     !details ||
-    Object.keys(details).sort().join() !==
-      "bed,context,coverage,language,specialty" ||
+    Object.keys(details).some(
+      (k) =>
+        ![
+          "bed",
+          "context",
+          "coverage",
+          "language",
+          "specialty",
+          "emergencies",
+          "emergencyDetail",
+          "support",
+          "bloodGroup",
+          "hospitalTypes",
+          "budget",
+          "patientName",
+          "patientAge",
+        ].includes(k),
+    ) ||
     !practiceCase({
       facility: { name: "Check" },
       request: details,
@@ -86,8 +110,8 @@ export async function save(
     values(${id},${owner},${source},${JSON.stringify(details)}::jsonb)
     on conflict do nothing returning id
   )
-  insert into hospital_enquiries(request_id,position,facility_id,directory_name)
-  select saved.id,ordinality,entry->>'facility',entry->>'name'
+  insert into hospital_enquiries(request_id,position,facility_id,directory_name,hospital_type)
+  select saved.id,ordinality,entry->>'facility',entry->>'name',entry->>'hospitalType'
   from saved,jsonb_array_elements(${JSON.stringify(listings)}::jsonb) with ordinality as l(entry,ordinality)`;
   return id;
 }
@@ -105,7 +129,7 @@ export async function history(
     )
     select r.id,r.created_at as created,r.preferences,r.source,
       jsonb_agg(jsonb_build_object(
-        'id',h.id,'position',h.position,'name',h.directory_name,'favourite',h.favourite,
+        'id',h.id,'position',h.position,'name',h.directory_name,'favourite',h.favourite,'hospitalType',h.hospital_type,
         'state',case when c.state in ('reserved','submitted','connected') and c.started_at<now()-interval '10 minutes'
                     then 'uncertain' else coalesce(c.state,'unsent') end,
         'updated',c.updated_at,

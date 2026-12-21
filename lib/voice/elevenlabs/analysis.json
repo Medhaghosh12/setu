@@ -1,0 +1,117 @@
+{
+  "emergency": {
+    "type": "string",
+    "enum": [
+      "yes",
+      "no",
+      "unknown"
+    ],
+    "description": "Is the intended branch explicitly accepting emergency patients now? Extract only receptionist statements. Ambiguous, absent, contradictory or conditional replies are unknown. Interpret English, Hindi, Bengali, Kannada, Tamil and mixed replies. Output English yes/no/unknown only."
+  },
+  "capability": {
+    "type": "string",
+    "enum": [
+      "yes",
+      "no",
+      "unknown"
+    ],
+    "description": "Can the requested team assess the reported situation now? A department listing alone is unknown. Extract only receptionist statements. Ambiguous, absent, contradictory or conditional replies are unknown. Interpret English, Hindi, Bengali, Kannada, Tamil and mixed replies. Output English yes/no/unknown only."
+  },
+  "bed": {
+    "type": "string",
+    "enum": [
+      "yes",
+      "no",
+      "unknown"
+    ],
+    "description": "Is the exact requested bed available now? Full now with a possible opening later is no. Extract only receptionist statements. Ambiguous, absent, contradictory or conditional replies are unknown. Interpret English, Hindi, Bengali, Kannada, Tamil and mixed replies. Output English yes/no/unknown only."
+  },
+  "scheme": {
+    "type": "string",
+    "enum": [
+      "yes",
+      "no",
+      "unknown"
+    ],
+    "description": "Does this branch accept the exact named plan for this service? Missing or generic insurance is unknown. Extract only receptionist statements. Ambiguous, absent, contradictory or conditional replies are unknown. Interpret English, Hindi, Bengali, Kannada, Tamil and mixed replies. Output English yes/no/unknown only."
+  },
+  "cashless": {
+    "type": "string",
+    "enum": [
+      "yes",
+      "no",
+      "unknown"
+    ],
+    "description": "Is cashless admission explicitly possible under that accepted plan? Extract only receptionist statements. Ambiguous, absent, contradictory or conditional replies are unknown. Interpret English, Hindi, Bengali, Kannada, Tamil and mixed replies. Output English yes/no/unknown only."
+  },
+  "approval": {
+    "type": "string",
+    "enum": [
+      "yes",
+      "no",
+      "unknown"
+    ],
+    "description": "Is prior authorisation required? Aadhaar or document requests alone leave this unknown. Extract only receptionist statements. Ambiguous, absent, contradictory or conditional replies are unknown. Interpret English, Hindi, Bengali, Kannada, Tamil and mixed replies. Output English yes/no/unknown only."
+  },
+  "cashless_deposit": {
+    "type": "string",
+    "enum": [
+      "yes",
+      "no",
+      "unknown"
+    ],
+    "description": "Does the quoted deposit explicitly apply to cashless admission? Extract only receptionist statements. Ambiguous, absent, contradictory or conditional replies are unknown. Interpret English, Hindi, Bengali, Kannada, Tamil and mixed replies. Output English yes/no/unknown only."
+  },
+  "practice_valid": {
+    "type": "string",
+    "enum": [
+      "yes",
+      "no",
+      "unknown"
+    ],
+    "description": "This browser exercise was accepted in the app. yes when the respondent confirms the intended hospital/branch and answers as its admissions desk. Refusal or wrong branch = no. Silence, absent identity confirmation or unclear role = unknown. Do not require spoken agreement to a demo. Hospital identity confirmation alone is never evidence of bed or other clinical availability. Interpret English, Hindi, Bengali, Kannada, Tamil and mixed replies. Output English yes/no/unknown only."
+  },
+  "deposit": {
+    "type": "integer",
+    "description": "Single explicit initial deposit in whole INR. 10k and दस हज़ार = 10000. No deposit explicitly = 0. Missing, conflicting, conditional or ranged quote = null. Never use policy numbers or total treatment bills. Interpret English, Hindi, Bengali, Kannada, Tamil and mixed replies. Output numeric INR, not translated text; one lakh = 100000. Use only receiver quotes."
+  },
+  "deposit_min": {
+    "type": "integer",
+    "description": "Lower bound of an explicitly quoted initial deposit range in INR. Otherwise null. Interpret English, Hindi, Bengali, Kannada, Tamil and mixed replies. Output numeric INR, not translated text; one lakh = 100000. Use only receiver quotes."
+  },
+  "deposit_max": {
+    "type": "integer",
+    "description": "Upper bound of an explicitly quoted initial deposit range in INR. Otherwise null. Interpret English, Hindi, Bengali, Kannada, Tamil and mixed replies. Output numeric INR, not translated text; one lakh = 100000. Use only receiver quotes."
+  },
+  "ventilator": {
+    "type": "string",
+    "enum": [
+      "yes",
+      "no",
+      "unknown"
+    ],
+    "description": "Is the specifically requested ventilator support available now? Extract only explicit receptionist statements. Missing, contradictory or conditional answers remain unknown. Interpret English, Hindi, Bengali, Kannada, Tamil and mixed replies. Output English yes/no/unknown only."
+  },
+  "oxygen": {
+    "type": "string",
+    "enum": [
+      "yes",
+      "no",
+      "unknown"
+    ],
+    "description": "Is the specifically requested oxygen support available now? Extract only explicit receptionist statements. Missing, contradictory or conditional answers remain unknown. Interpret English, Hindi, Bengali, Kannada, Tamil and mixed replies. Output English yes/no/unknown only."
+  },
+  "blood": {
+    "type": "string",
+    "enum": [
+      "yes",
+      "no",
+      "unknown"
+    ],
+    "description": "Can the hospital provide the specifically requested blood support now? A reported blood group is unverified; never infer compatibility. Extract only explicit receptionist statements. Missing, contradictory or conditional answers remain unknown. Interpret English, Hindi, Bengali, Kannada, Tamil and mixed replies. Output English yes/no/unknown only."
+  },
+  "estimated_cost": {
+    "type": "integer",
+    "description": "Single explicit estimated treatment cost in whole INR, separate from the initial deposit. Missing, conditional, ranged or contradictory estimates are null. Never extract a budget or policy number. Omit for government hospitals. Interpret English, Hindi, Bengali, Kannada, Tamil and mixed replies. Output numeric INR, not translated text; one lakh = 100000. Use only receiver quotes."
+  }
+}

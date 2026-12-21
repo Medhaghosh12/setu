@@ -1,5 +1,7 @@
 "use client";
 import Link from "next/link";
+import Accessibility from "./Accessibility";
+import { AskTrigger } from "./AskSetu";
 import { AuthRedirect, useIdentity } from "./Identity";
 import { usePathname } from "next/navigation";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -63,7 +65,9 @@ export function Header() {
   const toggle = useRef<HTMLButtonElement>(null);
   const [menu, setMenu] = useState(false);
   const [language, setLanguage] = useState(false);
-  const urgent = home || path === "/caregiver";
+  const urgent = false;
+  const showEmergency =
+    path.startsWith("/emergency") || path.startsWith("/search");
   return (
     <>
       <AuthRedirect />
@@ -95,8 +99,7 @@ export function Header() {
             onClick={() => setMenu(false)}
           >
             <Link href="/emergency/">Find care</Link>
-            {home && <a href="#story">Our story</a>}
-            <Link href="/#how">How it works</Link>
+            <Link href="/#story">Our Story</Link>
             <Link href="/wallet/">Health wallet</Link>
             {!signIn && (
               <Link
@@ -106,8 +109,8 @@ export function Header() {
                 {user ? "Account" : "Sign in"}
               </Link>
             )}
-            <Link href="/#faq">{home ? "FAQ" : "Help"}</Link>
-            {!urgent && !signIn && !path.startsWith("/wallet") && (
+            <AskTrigger />
+            {showEmergency && (
               <a href="tel:112" className="urgent-link">
                 Call 112
               </a>
@@ -122,7 +125,7 @@ export function Header() {
               Find care <ArrowRight size={16} aria-hidden="true" />
             </Link>
           )}
-          {!urgent && !signIn && !path.startsWith("/wallet") && (
+          {showEmergency && (
             <a className="mobile-urgent" href="tel:112">
               Call 112
             </a>
@@ -181,7 +184,7 @@ export function Header() {
       )}
       {language && (
         <Dialog title="Language" close={() => setLanguage(false)}>
-          <p>This demo is available in English.</p>
+          <p>The website is currently available in English.</p>
           <button className="btn" onClick={() => setLanguage(false)}>
             English ✓
           </button>
@@ -192,64 +195,17 @@ export function Header() {
 }
 
 export function Footer() {
-  const [info, setInfo] = useState("");
   return (
-    <footer>
+    <footer className="compact-footer">
       <div className="wrap">
-        <div>
-          <h2>A little closer to care.</h2>
-          <p>
-            SETU helps navigate healthcare. It is not an emergency dispatch
-            service.
-          </p>
-        </div>
-        <div>
-          <div className="links">
-            <Link href="/emergency/">Find care</Link> ·{" "}
-            <Link href="/wallet/">Health wallet</Link> ·{" "}
-            <button onClick={() => setInfo("Accessibility")}>
-              Accessibility
-            </button>{" "}
-            · <button onClick={() => setInfo("Privacy")}>Privacy</button>
-          </div>
-          <small>
-            Designed for real people, in real situations. &nbsp;•&nbsp; SETU
-            concept
-          </small>
-        </div>
+        <p>© {new Date().getFullYear()} SETU. All rights reserved.</p>
+        <nav aria-label="Footer">
+          <Link href="/privacy/">Privacy Policy</Link>
+          <Link href="/terms/">Terms of Use</Link>
+          <Accessibility />
+          <Link href="/contact/">Contact Us</Link>
+        </nav>
       </div>
-      {info && (
-        <Dialog title={info} close={() => setInfo("")}>
-          {info === "Privacy" ? (
-            <>
-              <p>
-                Use fictional details and sample files only. This demo keeps
-                documents in this browser until you delete them or clear site
-                data. Anyone using the same browser profile can access them.
-              </p>
-              <p>
-                Hospital discovery sends the search location, selected directory
-                plan and ownership preference to SETU. Address suggestions and
-                search may share the location with Google Maps. Saving a
-                shortlist adds its listing IDs, directory names and selected
-                demo preferences to your account. Optional profiles save a nickname, relationship, plan, language and hospital preference. Favourites and notification choices stay in your account. WhatsApp drafts open only when you choose to share the homepage or try a sample message. They contain no search details. SETU never sends them automatically. Simulations use a scenario
-                number and timing. Authorised phone demos send the fictional
-                case to Exotel and store structured answers. Only the designated
-                demo recipient is called. No hospital is contacted.
-              </p>
-              <Link className="btn" href="/wallet/" onClick={() => setInfo("")}>
-                Manage documents
-              </Link>
-            </>
-          ) : (
-            <p>
-              Use Tab to move between controls, Enter to follow links and Escape
-              to close dialogs. You can type a location without granting GPS
-              access. Results include written status labels.
-            </p>
-          )}
-        </Dialog>
-      )}
     </footer>
   );
 }

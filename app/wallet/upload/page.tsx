@@ -44,11 +44,11 @@ function Preview({ file }: { file: File }) {
         <img
           className="max-h-64 object-contain"
           src={url}
-          alt="Selected sample document"
+          alt="Selected document"
         />
       )}
       <a className="text-link" download={file.name} href={url}>
-        Download sample
+        Download document
       </a>
     </motion.div>
   );
@@ -98,8 +98,13 @@ export default function UploadScreen() {
   }
   const back = fromSearch ? "/emergency/preferences/" : "/wallet/";
   async function save() {
-    if (!card.member.trim() || !card.scheme.trim() || !card.name.trim()) {
-      warn("Complete all the sample details.");
+    if (
+      !card.type ||
+      !card.member.trim() ||
+      !card.scheme.trim() ||
+      !card.name.trim()
+    ) {
+      warn("Enter the name, provider and card or policy number.");
       return;
     }
     setBusy(true);
@@ -128,14 +133,14 @@ export default function UploadScreen() {
   return (
     <>
       <Intro
-        tag="My health  ·  Local demo"
-        title="Add your coverage document."
-        copy="Use authorised sample documents only. Nothing is uploaded to a server."
+        tag="MY HEALTH"
+        title="Add your health card or insurance"
+        copy="Save your health card or insurance documents for quick access during emergencies. Documents stay in this browser."
       />
       <Workspace
         art="upload"
         title="Your information stays yours."
-        copy="Preview a sample and review the details manually. OCR and official verification are unavailable in this demo."
+        copy="Enter and review your details. Automatic document reading is not connected; uploading a file does not populate the fields."
       >
         <form
           className="stack"
@@ -153,7 +158,7 @@ export default function UploadScreen() {
                 </strong>
                 <span className="hint">PDF, JPG or PNG · Up to 5 MB</span>
                 <input
-                  aria-label="Choose sample file"
+                  aria-label="Choose document"
                   type="file"
                   className="absolute inset-0 opacity-0 cursor-pointer"
                   accept="image/jpeg,image/png,application/pdf"
@@ -187,18 +192,37 @@ export default function UploadScreen() {
                   value={card.type}
                   onChange={(e) => edit({ ...card, type: e.target.value })}
                 >
+                  <option value="">Select document type</option>
                   <option>Government health card</option>
-                  <option>Private insurance</option>
+                  <option>Private health insurance</option>
+                  {card.type === "Private insurance" && (
+                    <option>Private insurance</option>
+                  )}
+                  <option>Employer-provided health insurance</option>
+                  <option>Other</option>
                 </select>
               </Field>
-              {textField("Beneficiary", "name")}
-              {textField("Scheme or insurer", "scheme")}
-              {textField("Member ID", "member")}
-              <Status tone="pending">
-                {card.id === "sample"
-                  ? "Example details · Edit manually"
-                  : "Verification pending"}
-              </Status>
+              {textField("Name of insured person", "name")}
+              {textField("Health scheme or insurance provider", "scheme")}
+              {textField("Card or policy number", "member")}
+              <Field label="Member ID (Optional)">
+                <input
+                  value={card.memberId || ""}
+                  maxLength={80}
+                  onChange={(e) => edit({ ...card, memberId: e.target.value })}
+                />
+              </Field>
+              <Field label="Validity or policy expiry date (Optional)">
+                <input
+                  type="date"
+                  value={card.expiry || ""}
+                  onChange={(e) => edit({ ...card, expiry: e.target.value })}
+                />
+              </Field>
+              <p className="hint">
+                Please review your details before saving. Documents stay in this
+                browser and are not verified by SETU.
+              </p>
             </>
           )}
           {error && (
@@ -209,11 +233,11 @@ export default function UploadScreen() {
           <div className="form-actions">
             {!blocked && (
               <button className="btn" disabled={busy}>
-                {busy ? "Please wait…" : "Save reviewed information"}
+                {busy ? "Please wait…" : "Save to Health Wallet"}
               </button>
             )}
             <Link className="btn outline-btn" href={back}>
-              {newCard ? "Skip" : "Back"}
+              {newCard ? "Skip for now" : "Back"}
             </Link>
           </div>
         </form>

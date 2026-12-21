@@ -1,4 +1,16 @@
 "use client";
+import SpecialtyPicker from "./SpecialtyPicker";
+import CoveragePicker from "./CoveragePicker";
+import DictateButton from "./DictateButton";
+import ChoiceGroup from "./ChoiceGroup";
+import {
+  emergencies,
+  wards,
+  supports,
+  bloodGroups,
+  hospitalTypes,
+  specialists,
+} from "@/lib/request-options";
 import LocationField from "./LocationField";
 import {
   coverages,
@@ -12,6 +24,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Field, Intro, Workspace } from "./Ui";
+import { validPatientDetails } from "@/lib/patient-details";
 import { defaults, type RequestData } from "@/lib/demo";
 import { loadDraft, saveDraft, saveSearch, storageError } from "@/lib/session";
 import { getCards } from "@/lib/wallet";
@@ -29,7 +42,7 @@ const screens = {
   },
   context: {
     title: "What’s happening?",
-    copy: "Choose what you know. For a serious emergency, call 112 now. Don’t wait for SETU.",
+    copy: "Select what best describes the patient’s condition.",
     art: "services",
     side: "Only the essentials.",
     note: "Choose the closest description or select “Not sure”. SETU uses what you report and does not diagnose.",
@@ -37,11 +50,11 @@ const screens = {
     tag: "02 / 03  ·  Emergency context",
   },
   preferences: {
-    title: "Find care that fits your needs.",
-    copy: "Timely, suitable care comes before cost in serious emergencies.",
+    title: "Hospital preferences",
+    copy: "Choose your health coverage, preferred hospital type and specialist, if needed.",
     art: "preferences",
-    side: "Coverage is optional.",
-    note: "Your health information can help with enquiries, but isn’t required for emergency discovery.",
+    side: "Health coverage is optional.",
+    note: "Find nearby hospitals with or without a health card or insurance.",
     tone: "lilac",
     tag: "03 / 03  ·  Your preferences",
   },
@@ -63,6 +76,10 @@ export default function Request({ step }: { step: Step }) {
   const prefs = step === "preferences";
   const config = screens[step];
   const [data, setData] = useState(defaults);
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => {
+    if (hydrated) saveDraft(data);
+  }, [data, hydrated]);
   const user = useIdentity();
   const [profiles, setProfiles] = useState<CareRecord>();
   const [profileError, profileWarning] = useState(false);
@@ -126,6 +143,7 @@ export default function Request({ step }: { step: Step }) {
   const [warning, setWarning] = useState("");
   useEffect(() => {
     const draft = loadDraft();
+    setHydrated(true);
     if (location || remote) {
       setData(
         draft.remote === remote && (draft.location || draft.personId)
@@ -201,11 +219,25 @@ export default function Request({ step }: { step: Step }) {
     );
   }
   function advance(skip = false) {
+    if (!validPatientDetails(data)) {
+      setError(
+        "Enter a patient name using letters and an age in whole years between 0 and 120, or leave these optional fields blank.",
+      );
+      return;
+    }
+    if (context && !(data.emergencies?.length || data.context)) {
+      setError("Select an emergency type or Not sure.");
+      return;
+    }
     const next = {
       ...data,
       location: data.location.trim(),
       coverage: skip ? "" : data.coverage,
     };
+    if (location && !next.who) {
+      setError("Select who needs care.");
+      return;
+    }
     if (!next.location) {
       setError("Enter the patient’s location first.");
       return;
@@ -225,6 +257,7 @@ export default function Request({ step }: { step: Step }) {
     if (!simulation) {
       try {
         sessionStorage.removeItem("setu.search.v1");
+        sessionStorage.setItem("setu.voice.flow", "top-two");
       } catch {
         setError(storageError);
         return;
@@ -241,49 +274,98 @@ export default function Request({ step }: { step: Step }) {
   const selectedPerson = people.find((p) => p.id === data.personId);
   const who = (
     <>
-      <Field label={remote ? "Patient" : "Who needs help?"}>
-        <select
-          required
-          value={selectedPerson?.id ?? data.who}
-          onChange={(e) => {
-            const choice = e.target.value;
-            const p = people.find((person) => person.id === choice);
-            setData((prev) => ({
-              ...defaults,
-              remote,
-              location: prev.location,
-              who: p
-                ? p.relation === "Myself"
-                  ? "Myself"
-                  : "Family member"
-                : choice,
-              personId: p?.id,
-              language: p?.language,
-              coverage: p?.coverage ?? "",
-              ownership: p?.ownership ?? "",
-            }));
-            setError("");
-          }}
-        >
-          <option value="">
-            {remote
-              ? "Select a person"
-              : "Myself / family member / someone else"}
-          </option>
-          {people.length > 0 && (
-            <optgroup label="Saved profiles">
-              {people.map((p) => (
-                <option value={p.id} key={p.id}>
-                  {displayPerson(p)} · {p.coverage || "No plan"}
-                </option>
-              ))}
-            </optgroup>
-          )}
-          {!remote && <option>Myself</option>}
-          <option>Family member</option>
-          <option>Someone else</option>
-        </select>
-      </Field>
+      <ChoiceGroup
+        label="Who needs care?"
+        options={["Myself", "Family or friend", "Someone else"]}
+        value={data.who ? [data.who] : []}
+        onChange={(values) =>
+          setData({
+            ...data,
+            who: values[0] || "",
+            personId: undefined,
+            patientName: values[0] === data.who ? data.patientName : undefined,
+            patientAge: values[0] === data.who ? data.patientAge : undefined,
+          })
+        }
+      />
+      {people.length > 0 && (
+        <Field label="Use a saved profile (Optional)">
+          <select
+            value={selectedPerson?.id ?? data.who}
+            onChange={(e) => {
+              const choice = e.target.value;
+              const p = people.find((person) => person.id === choice);
+              setData((prev) => ({
+                ...defaults,
+                remote,
+                location: prev.location,
+                who: p
+                  ? p.relation === "Myself"
+                    ? "Myself"
+                    : "Family member"
+                  : choice,
+                personId: p?.id,
+                language: p?.language,
+                coverage: p?.coverage ?? "",
+                ownership: p?.ownership ?? "",
+              }));
+              setError("");
+            }}
+          >
+            <option value="">
+              {remote
+                ? "Select a person"
+                : "Myself / family member / someone else"}
+            </option>
+            {people.length > 0 && (
+              <optgroup label="Saved profiles">
+                {people.map((p) => (
+                  <option value={p.id} key={p.id}>
+                    {displayPerson(p)} · {p.coverage || "No plan"}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            {!remote && <option>Myself</option>}
+            <option>Family member</option>
+            <option>Someone else</option>
+          </select>
+        </Field>
+      )}
+      <fieldset className="stack choice-group">
+        <legend>Patient details (Optional)</legend>
+        <Field label="Patient name (Optional)">
+          <input
+            autoComplete="off"
+            maxLength={100}
+            value={data.patientName || ""}
+            onChange={(e) => setData({ ...data, patientName: e.target.value })}
+          />
+        </Field>
+        <Field label="Patient age in years (Optional)">
+          <input
+            type="number"
+            min={0}
+            max={120}
+            step={1}
+            inputMode="numeric"
+            value={data.patientAge ?? ""}
+            onChange={(e) =>
+              setData({
+                ...data,
+                patientAge:
+                  e.target.value === "" ? undefined : Number(e.target.value),
+              })
+            }
+          />
+        </Field>
+        <p className="hint">
+          These details are optional. When you save an enquiry, they are stored
+          in your account and shared with ElevenLabs for the voice conversation.
+          The agent may state them only if the hospital asks. Use fictional
+          details for this practice flow.
+        </p>
+      </fieldset>
       {selectedPerson && (
         <p className="hint">
           Using {data.coverage || "no insurance"} ·{" "}
@@ -319,13 +401,16 @@ export default function Request({ step }: { step: Step }) {
             advance();
           }}
         >
-          {remote && who}
+          {(remote || location) && who}
           {(location || remote) && (
             <LocationField
+              label={
+                data.who === "Myself" ? "Your location" : "Patient’s location"
+              }
               maps={maps}
               value={data.location}
               change={(value) => update("location", value)}
-              example={remote ? "Kolkata, West Bengal" : "Bellandur, Bengaluru"}
+              example={remote ? "Kolkata, West Bengal" : undefined}
             />
           )}
           {location && (
@@ -337,113 +422,215 @@ export default function Request({ step }: { step: Step }) {
                   disabled={busy}
                   onClick={locate}
                 >
-                  {busy ? "Locating…" : "Use current location"}
+                  {busy ? "Locating…" : "Use my current location"}
                 </button>
               )}
-              {who}
             </>
           )}
           {(remote || prefs) && (
             <>
-              {select(
-                "Health coverage",
-                "coverage",
-                "Select a plan or skip",
-                Array.from(
-                  new Set(
-                    [...wallet, ...coverages, data.coverage].filter(Boolean),
-                  ),
-                ),
-              )}
+              <CoveragePicker
+                value={data.coverage}
+                onChange={(text) => update("coverage", text)}
+                saved={wallet}
+              />
+              <Link
+                className="text-link"
+                href="/wallet/upload/?from=search"
+                onClick={() => saveDraft(data)}
+              >
+                + Add health card or insurance
+              </Link>
               {warning && <p className="hint">{warning}</p>}
             </>
           )}
-          {(context || remote) &&
-            select(
-              "Emergency context",
-              "context",
-              "Select a description",
-              [
-                "Road accident",
-                "Injury",
-                "Chest pain",
-                "Breathing difficulty",
-                "Possible stroke",
-                "Other emergency",
-                "Not sure",
-              ],
-              true,
-            )}
-          {context && (
+          {(context || remote) && (
             <>
-              {select("Bed type · optional", "bed", "No specific requirement", [
-                "ICU bed",
-                "General bed",
-                "Paediatric bed",
-              ])}
-              <Field label="Preferred maximum deposit · optional">
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  placeholder="Amount in ₹"
-                  min={0}
-                  max={10000000}
-                  value={data.budget}
-                  onChange={(e) => update("budget", e.target.value)}
+              <ChoiceGroup
+                label="Type of emergency"
+                options={emergencies.slice(0, 10)}
+                value={data.emergencies || (data.context ? [data.context] : [])}
+                multiple
+                required
+                onChange={(values) =>
+                  setData((prev) => ({
+                    ...prev,
+                    emergencies: values,
+                    context: values[0] || "",
+                    emergencyDetail: values.includes("Other")
+                      ? prev.emergencyDetail
+                      : "",
+                  }))
+                }
+              />
+              <details>
+                <summary>More emergencies</summary>
+                <ChoiceGroup
+                  label="Additional emergency types"
+                  options={emergencies.slice(10)}
+                  value={data.emergencies || []}
+                  multiple
+                  onChange={(values) =>
+                    setData((prev) => ({
+                      ...prev,
+                      emergencies: [
+                        ...(prev.emergencies || []).filter(
+                          (x) => !emergencies.slice(10).includes(x),
+                        ),
+                        ...values.filter((x) =>
+                          emergencies.slice(10).includes(x),
+                        ),
+                      ],
+                      context: values[0] || prev.context,
+                    }))
+                  }
                 />
-              </Field>
+              </details>
+              {data.emergencies?.includes("Other") && (
+                <Field label="Describe the emergency">
+                  <textarea
+                    maxLength={300}
+                    value={data.emergencyDetail || ""}
+                    onChange={(e) =>
+                      setData({ ...data, emergencyDetail: e.target.value })
+                    }
+                    placeholder="Tell us what's happening in a few words…"
+                  />
+                  <DictateButton
+                    onText={(text) =>
+                      setData({ ...data, emergencyDetail: text.slice(0, 300) })
+                    }
+                  />
+                </Field>
+              )}
+              <ChoiceGroup
+                label="Bed or ward required (Optional)"
+                options={wards}
+                value={data.bed ? [data.bed] : []}
+                onChange={(values) => update("bed", values[0] || "")}
+              />
+              <p className="hint">Skip this if you're unsure.</p>
+              <ChoiceGroup
+                label="Additional support (Optional)"
+                options={supports}
+                multiple
+                value={data.support || []}
+                onChange={(values) =>
+                  setData({
+                    ...data,
+                    support: values,
+                    bloodGroup: values.includes("Blood availability")
+                      ? data.bloodGroup
+                      : "",
+                  })
+                }
+              />
+              {data.support?.includes("Blood availability") && (
+                <ChoiceGroup
+                  label="Blood group (Optional)"
+                  options={bloodGroups}
+                  value={data.bloodGroup ? [data.bloodGroup] : []}
+                  onChange={(values) =>
+                    setData({ ...data, bloodGroup: values[0] || "" })
+                  }
+                />
+              )}
             </>
           )}
           {(prefs || remote) && (
             <>
-              {select(
-                "Hospital preference",
-                "ownership",
-                "All facilities",
-                ownerships,
-              )}
-              {select(
-                "Required specialty",
-                "specialty",
-                "No specific requirement",
-                [
-                  "Trauma care",
-                  "Cardiology",
-                  "Neurology",
-                  "Paediatrics",
-                  "Orthopaedics",
-                  "Obstetrics",
-                ],
+              <ChoiceGroup
+                label="Which hospitals do you prefer?"
+                options={["All hospitals", ...hospitalTypes]}
+                multiple
+                value={
+                  data.hospitalTypes?.length
+                    ? data.hospitalTypes
+                    : ["All hospitals"]
+                }
+                onChange={(values) => {
+                  const old = data.hospitalTypes?.length
+                    ? data.hospitalTypes
+                    : ["All hospitals"];
+                  const added = values.find((x) => !old.includes(x));
+                  const types =
+                    added === "All hospitals"
+                      ? []
+                      : values.filter((x) => x !== "All hospitals");
+                  setData({
+                    ...data,
+                    hospitalTypes: types,
+                    ownership: types.join("|"),
+                    budget:
+                      types.length === 1 && types[0] === "Government"
+                        ? ""
+                        : data.budget,
+                  });
+                }}
+              />
+              <SpecialtyPicker
+                value={data.specialty}
+                onChange={(value) => update("specialty", value)}
+              />
+              {!(
+                (data.hospitalTypes || []).length === 1 &&
+                data.hospitalTypes?.[0] === "Government"
+              ) && (
+                <>
+                  <ChoiceGroup
+                    label="How much can you pay upfront? (Optional)"
+                    options={[
+                      "₹0 · No upfront payment",
+                      "Up to ₹10,000",
+                      "Up to ₹25,000",
+                      "Up to ₹50,000",
+                      "Up to ₹1,00,000",
+                      "No budget limit",
+                    ]}
+                    value={
+                      data.budget
+                        ? [
+                            (
+                              {
+                                "0": "₹0 · No upfront payment",
+                                "10000": "Up to ₹10,000",
+                                "25000": "Up to ₹25,000",
+                                "50000": "Up to ₹50,000",
+                                "100000": "Up to ₹1,00,000",
+                                unlimited: "No budget limit",
+                              } as Record<string, string>
+                            )[data.budget] || data.budget,
+                          ]
+                        : []
+                    }
+                    onChange={(values) =>
+                      update(
+                        "budget",
+                        (
+                          {
+                            "₹0 · No upfront payment": "0",
+                            "Up to ₹10,000": "10000",
+                            "Up to ₹25,000": "25000",
+                            "Up to ₹50,000": "50000",
+                            "Up to ₹1,00,000": "100000",
+                            "No budget limit": "unlimited",
+                          } as Record<string, string>
+                        )[values[0]] || "",
+                      )
+                    }
+                  />
+                  {data.budget && (
+                    <button
+                      type="button"
+                      className="text-link"
+                      onClick={() => update("budget", "")}
+                    >
+                      Clear deposit preference
+                    </button>
+                  )}
+                </>
               )}
             </>
-          )}
-          {(prefs || remote) && (
-            <fieldset className="search-mode">
-              <legend>Search mode</legend>
-              <label>
-                <input
-                  type="radio"
-                  name="mode"
-                  checked={!simulation}
-                  onChange={() => setSimulation(false)}
-                />{" "}
-                Hospital discovery
-              </label>
-              <label>
-                <input
-                  type="radio"
-                  name="mode"
-                  checked={simulation}
-                  onChange={() => setSimulation(true)}
-                />{" "}
-                Simulated enquiries
-              </label>
-              <p className="hint">
-                {simulation
-                  ? "Fictional hospitals and responses. No calls are made."
-                  : "Search real listings. Only the location, recognised plan and ownership preference are sent to SETU. No calls are made."}
-              </p>
-            </fieldset>
           )}
           {error && (
             <p role="alert" className="error">
@@ -457,15 +644,6 @@ export default function Request({ step }: { step: Step }) {
                 ? "Start request →"
                 : "Continue →"}
           </button>
-          {prefs && (
-            <button
-              className="btn outline-btn"
-              type="button"
-              onClick={() => advance(true)}
-            >
-              Continue without insurance
-            </button>
-          )}
           {(prefs || context) && (
             <div className="flex flex-wrap gap-x-5">
               {(prefs || context) && (
@@ -476,25 +654,14 @@ export default function Request({ step }: { step: Step }) {
                   ← Back
                 </Link>
               )}
-              {prefs && (
-                <button
-                  type="button"
-                  className="text-link"
-                  onClick={() => {
-                    if (saveDraft(data))
-                      router.push("/wallet/upload/?from=search");
-                    else setError(storageError);
-                  }}
-                >
-                  Add sample coverage card
-                </button>
-              )}
             </div>
           )}
-          <p className="hint">
-            Use sample details only. For a life-threatening emergency, call 112
-            now.
-          </p>
+          {location && (
+            <p className="hint">
+              For a life-threatening emergency,{" "}
+              <a href="tel:112">call 112 now</a>.
+            </p>
+          )}
         </form>
       </Workspace>
     </>

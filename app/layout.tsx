@@ -4,6 +4,7 @@ import "./globals.css";
 import "./home.css";
 import "./journey.css";
 import "./results.css";
+import AskSetu from "@/components/AskSetu";
 import { Header, Footer } from "@/components/Site";
 import type { Metadata } from "next";
 
@@ -23,6 +24,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         <Header />
         <main id="main">{children}</main>
         <Footer />
+        <AskSetu />
       </body>
     </html>
   );

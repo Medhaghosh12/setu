@@ -20,7 +20,7 @@ export function prepareEnquiry(facility: Facility, request: RequestData) {
           },
         ]
       : []),
-    ...(specialty
+    ...(specialty && !["Not sure", "Other"].includes(specialty)
       ? [
           {
             field: "capability",
@@ -32,12 +32,25 @@ export function prepareEnquiry(facility: Facility, request: RequestData) {
       field: "available",
       text:
         "Is " +
-        (bed === "ICU bed"
+        (bed === "ICU bed" || bed === "ICU"
           ? "an ICU bed"
-          : "a " + (bed || "bed").toLowerCase()) +
+          : "a " + (bed && bed !== "Not sure" ? bed : "bed").toLowerCase()) +
         " available?",
     },
-    ...(coverage
+    ...(request.support || []).map((support) => ({
+      field: support,
+      text:
+        support === "Blood availability"
+          ? "Can you check blood availability" +
+            (request.bloodGroup && request.bloodGroup !== "Not sure"
+              ? " for reported blood group " +
+                request.bloodGroup +
+                " (unverified)"
+              : "") +
+            "? Please determine compatibility clinically."
+          : "Is " + support.toLowerCase() + " available now?",
+    })),
+    ...(coverage && !["No health insurance", "Not sure"].includes(coverage)
       ? [
           {
             field: "scheme",
@@ -46,7 +59,18 @@ export function prepareEnquiry(facility: Facility, request: RequestData) {
           { field: "cashless", text: "Is cashless approval required?" },
         ]
       : []),
-    { field: "deposit", text: "What deposit is required?" },
+    ...(facility.owner === "Government"
+      ? []
+      : [
+          {
+            field: "deposit",
+            text: "What initial deposit is required, if any?",
+          },
+          {
+            field: "cost",
+            text: "What are the estimated treatment costs, and what do they cover?",
+          },
+        ]),
     {
       field: "next",
       text: "Where should the patient go and what documents are needed?",
@@ -56,7 +80,15 @@ export function prepareEnquiry(facility: Facility, request: RequestData) {
     facilityId: facility.id,
     branch: facility.name,
     status: "unsent" as const,
-    preferredDepositINR: budget ? Number(budget) : null,
+    preferredDepositINR:
+      budget && budget !== "unlimited" ? Number(budget) : null,
+    budgetLimit:
+      budget === "unlimited" ? "unlimited" : budget ? "maximum" : "skipped",
+    support: request.support || [],
+    bloodGroup: request.support?.includes("Blood availability")
+      ? request.bloodGroup
+      : undefined,
+    emergencies: request.emergencies || [context].filter(Boolean),
     questions,
   };
 }

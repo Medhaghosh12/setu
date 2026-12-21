@@ -101,7 +101,7 @@ test("only reviewed case data goes to Exotel, never phone, location, budget or i
     assert.equal(
       sessionStart("test-A", {
         ...first,
-        request: { ...first.request, [field]: "Unreviewed free text" },
+        request: { ...first.request, [field]: "{Unresolved value}" },
       }),
       null,
     );

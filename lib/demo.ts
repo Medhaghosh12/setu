@@ -1,5 +1,13 @@
 // Shared request and response types. All timing and sample values belong to this demo provider.
 export type RequestData = {
+  patientName?: string;
+  patientAge?: number;
+  hospitalType?: string;
+  emergencies?: string[];
+  emergencyDetail?: string;
+  support?: string[];
+  bloodGroup?: string;
+  hospitalTypes?: string[];
   language?: "English" | "Hindi";
   personId?: string;
   location: string;

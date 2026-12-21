@@ -40,6 +40,8 @@ function branchName(s: string) {
 function owner(s: string) {
   if (/^(public|government)$/i.test(s)) return "Government";
   if (/^private$/i.test(s)) return "Private";
+  if (/charitable|charity|trust/i.test(s)) return "Charitable";
+  if (/nursing home/i.test(s)) return "Nursing homes";
   return "";
 }
 

@@ -5,6 +5,8 @@
   padding-block: clamp(30px, 4vw, 75px);
   overflow-wrap: anywhere;
 }
+.voice-journey { padding:22px;border-block:1px solid var(--color-line);background:var(--color-lavender);display:grid;gap:14px; }
+.voice-journey .btn { justify-self:start; }
 .enquiry-layout aside {
   gap: 14px;
 }
@@ -142,6 +144,17 @@
 .star-toggle:focus-visible {
   outline-color: white;
 }
+@media (prefers-reduced-motion: no-preference) {
+  .star-toggle svg {
+    transition: scale 240ms cubic-bezier(0.2, 1.65, 0.45, 1);
+  }
+  .star-toggle[aria-pressed="true"] svg {
+    scale: 1.12;
+  }
+  .star-toggle:active svg {
+    scale: 0.9;
+  }
+}
 .history-filter {
   display: flex;
   gap: 18px;
@@ -160,6 +173,26 @@
   display: flex;
   margin-top: 8px;
 }
+.sheet-scroll .browser-start {
+  margin-top: 12px;
+  min-height: 64px;
+  width: 100%;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  font-size: 14px;
+  text-align: left;
+}
+.voice-start-icon { display: grid; place-items: center; flex-shrink: 0; }
+.hospital-actions { display: flex; flex-wrap: wrap; gap: 10px 16px; margin-top: 12px; font-size: 13px; font-weight: 600; }
+.hospital-actions a { text-decoration: underline; text-underline-offset: 3px; padding-block: 8px; }
+.hospital-actions small { margin: 0; align-self: center; }
+.match-badge { display: block; width: fit-content; margin-top: 10px; padding: 6px 10px; border-radius: 7px; font-size: 12px; background: var(--color-mint); color: var(--color-forest); }
+.sheet-scroll td.match-leader { background: var(--color-mint); }
+.voice-start-copy { display: grid; gap: 3px; flex: 1; min-width: 0; }
+.voice-start-copy strong { font-size: 14px; }
+.voice-start-copy small { font-size: 12px; font-weight: 400; color: inherit; margin: 0; }
 @media (max-width: 850px) {
   .enquiry-layout {
     grid-template-columns: minmax(0, 1fr);
@@ -170,7 +203,7 @@
   .sheet-scroll th,
   .sheet-scroll td {
     padding: 13px 10px;
-    min-width: 148px;
+    min-width: 280px;
   }
   .sheet-scroll th:first-child {
     min-width: 124px;

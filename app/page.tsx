@@ -1,4 +1,6 @@
+import { AskTrigger } from "@/components/AskSetu";
 import Network from "@/components/Network";
+import HomeMotion from "@/components/HomeMotion";
 import Timeline from "@/components/Timeline";
 import Art from "@/components/Art";
 import {
@@ -19,19 +21,19 @@ import WhatsApp from "@/components/WhatsApp";
 const story = [
   [
     "A sudden emergency",
-    "A mother in West Bengal experiences a stroke while her son is studying in Bengaluru.",
+    "A mother suffers a stroke while her son is studying in another state.",
   ],
   [
-    "Finding the right facility",
-    "He needs a hospital with appropriate stroke care, a bed and a manageable admission cost.",
+    "Finding the right hospital",
+    "He needs a hospital with stroke care, an available bed and affordable treatment.",
   ],
   [
-    "Calls, one after another",
-    "He contacts hospitals individually to ask about beds and Swasthya Sathi acceptance. Distance and uncertainty complicate the decision.",
+    "Every minute counts",
+    "He calls multiple hospitals to check bed availability and health card acceptance, losing valuable time.",
   ],
   [
-    "What SETU would change",
-    "One request would organise hospital discovery, coverage enquiries and reported responses, allowing him to compare options and coordinate remotely.",
+    "How SETU helps",
+    "With one request, SETU helps compare nearby hospitals and their reported responses, helping him make an informed decision from anywhere.",
   ],
 ];
 const barriers = [
@@ -83,42 +85,33 @@ const questions = [
     "No. A staff-reported bed is a time-sensitive indication, not a reservation. Admission decisions and clinical suitability remain with the hospital.",
   ],
   [
-    "Can I use my Swasthya Sathi card or private insurance?",
-    "Select a scheme or a sample insurance card for demo enquiries. Eligibility, scheme portability and cashless approval require official confirmation. Please use fictional documents only.",
+    "Can I use my government health card or private insurance?",
+    "Select your health scheme or insurance provider to find nearby hospitals. Acceptance, eligibility and cashless approval need confirmation from the hospital.",
   ],
   [
     "Can I help a family member in another city?",
     "Yes. Choose Help someone else and enter the patient’s location. You can select a sample coverage card or skip coverage entirely.",
   ],
   [
-    "Do I have to download an app or create an account?",
-    "You can search as a guest. Sign in to save shortlists with fictional preferences. Sample documents stay on this device. After comparing replies, you can try a sample WhatsApp draft.",
+    "Do I need to download an app or create an account?",
+    "No. You can use SETU directly through your browser. Creating an account lets you save family profiles and preferences. Health Wallet documents stay in this browser. WhatsApp enquiries are not connected yet.",
   ],
   [
     "What happens if no hospital answers?",
     "SETU shows the enquiry as unanswered or unknown. Available results can be viewed as they arrive. In an emergency, contact 112 or 108 where available and follow professional guidance.",
   ],
-  [
-    "Where can I use SETU?",
-    "You can search our partial Indian hospital directories by area or PIN. Nearby search and travel estimates require Google Maps. Enquiries use fictional facilities in a separate demo.",
-  ],
 ];
 export default function Home() {
   return (
-    <div className="home">
+    <HomeMotion>
       <div className="lilac">
         <section className="wrap hero">
           <div className="hero-copy">
-            <p className="eyebrow">
-              <Activity aria-hidden="true" size={23} /> Here for the moments
-              that matter
-            </p>
             <h1>
-              You don’t have to
-              <br />
-              find care{" "}
+              When every second
+              <br />{" "}
               <span>
-                alone.
+                counts.
                 <svg
                   viewBox="0 0 220 20"
                   aria-hidden="true"
@@ -129,18 +122,18 @@ export default function Home() {
               </span>
             </h1>
             <p className="lead">
-              Find nearby hospitals, ask about beds and coverage, and compare
-              replies in one place.
+              Find nearby hospitals and check bed, doctor and health coverage
+              information before choosing care.
             </p>
             <div className="hero-actions">
               <Link className="btn" href="/emergency/">
-                Find emergency care →
+                Find Emergency Care →
               </Link>
               <WhatsApp />
             </div>
             <small>
-              <Check size={16} aria-hidden="true" /> Demo only · No sign-in or
-              app download needed.
+              <Check size={16} aria-hidden="true" /> Get started instantly. No
+              sign-in or download needed.
             </small>
           </div>
           <Network />
@@ -150,9 +143,9 @@ export default function Home() {
         <ol className="wrap steps">
           {(
             [
-              [MapPin, "Share your location"],
-              [AudioLines, "Let SETU coordinate"],
-              [ListChecks, "See your options"],
+              [MapPin, "Share patient location"],
+              [AudioLines, "Prepare hospital enquiries"],
+              [ListChecks, "Compare hospitals"],
             ] as const
           ).map(([Icon, title], i) => (
             <li key={i}>
@@ -179,12 +172,11 @@ export default function Home() {
               <div>
                 <Art
                   name="story"
-                  alt="A ribbon connects a son studying in Bengaluru and his mother in West Bengal"
+                  alt="A ribbon connects loved ones coordinating care from different places"
                 />
               </div>
               <p className="caption">
-                Bengaluru <ArrowRight aria-hidden="true" size={18} /> West
-                Bengal
+                Find care for loved ones in another city or state.
               </p>
             </div>
             <Timeline>
@@ -262,22 +254,23 @@ export default function Home() {
       </section>
       <section className="wrap section trust">
         <div>
-          <p className="eyebrow">Reading a response</p>
-          <h2>What did the hospital report?</h2>
+          <p className="eyebrow">Hospital updates</p>
+          <h2>Know before you go</h2>
           <p>
-            Check the source and time of each reply. A reported bed doesn’t
-            reserve it for you. Confirm cashless eligibility with the hospital.
+            Check bed and doctor availability, health card acceptance and
+            estimated costs before choosing a hospital.
           </p>
         </div>
         <div className="lavender">
           <article className="card">
             <h3>Lakeview Medical Centre</h3>
-            <small>Government · 4.2 km · Demo data</small>
+            <small>Example response · Government · 4.2 km</small>
             <Status tone="yes">Bed reported available</Status>
             <p>Scheme: Staff report acceptance</p>
             <small>Deposit: Not confirmed</small>
             <small>
-              Illustrative report · 2 min ago · Admission not guaranteed
+              Illustrative report · Availability may change. A bed is not
+              reserved until confirmed by the hospital.
             </small>
           </article>
         </div>
@@ -296,21 +289,39 @@ export default function Home() {
           </div>
         </section>
       </div>
-      <section className="wrap section faq" id="faq">
-        <div>
-          <p className="eyebrow">Common questions</p>
-          <h2>A little more clarity.</h2>
-          <p>What SETU can help with, and what it cannot promise.</p>
-        </div>
-        <div>
-          {questions.map(([q, a], i) => (
-            <details open={i === 0} key={q}>
-              <summary>{q}</summary>
-              <p>{a}</p>
-            </details>
-          ))}
-        </div>
-      </section>
-    </div>
+      <div className="lavender">
+        <section className="wrap section faq" id="faq">
+          <div>
+            <p className="eyebrow">Ask SETU</p>
+            <h2>Need a little help?</h2>
+            <p>
+              Find hospitals, understand your health coverage or get answers to
+              your questions.
+            </p>
+            <AskTrigger className="btn">Chat with SETU →</AskTrigger>
+            <div className="assistance-art" aria-hidden="true">
+              <div className="assistance-phone">
+                <span className="phone-speaker" />
+                <strong>setu.</strong>
+                <span className="phone-message">How can I help?</span>
+                <span className="phone-message reply">Find care nearby</span>
+                <span className="phone-line" />
+                <span className="phone-line short" />
+              </div>
+              <span className="assistance-bubble">A little guidance.</span>
+              <span className="assistance-bubble second">A little closer.</span>
+            </div>
+          </div>
+          <div>
+            {questions.map(([q, a], i) => (
+              <details open={i === 0} key={q}>
+                <summary>{q}</summary>
+                <p>{a}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+      </div>
+    </HomeMotion>
   );
 }

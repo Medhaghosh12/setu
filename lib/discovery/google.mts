@@ -210,7 +210,7 @@ export function googleProvider(
         regionCode: "IN",
         locationRestriction: { circle: { center: origin, radius } },
       },
-      "places.id,places.primaryType,places.displayName,places.formattedAddress,places.location,places.addressComponents,places.businessStatus,places.nationalPhoneNumber,places.websiteUri,places.googleMapsUri,places.attributions",
+      "places.id,places.primaryType,places.displayName,places.formattedAddress,places.location,places.addressComponents,places.businessStatus,places.nationalPhoneNumber,places.websiteUri,places.googleMapsUri,places.attributions,places.rating,places.userRatingCount,places.googleMapsLinks",
     );
     const data = obj(result);
     if (
@@ -249,6 +249,19 @@ export function googleProvider(
         phone: str(place.nationalPhoneNumber),
         website: trustedLink(place.websiteUri),
         maps: trustedLink(place.googleMapsUri),
+        rating:
+          typeof place.rating === "number" &&
+          place.rating >= 0 &&
+          place.rating <= 5
+            ? place.rating
+            : undefined,
+        reviewCount:
+          typeof place.userRatingCount === "number" &&
+          Number.isSafeInteger(place.userRatingCount) &&
+          place.userRatingCount >= 0
+            ? place.userRatingCount
+            : undefined,
+        reviewsUrl: trustedLink(obj(place.googleMapsLinks).reviewsUri),
         scope: "nearby",
         attribution: list(place.attributions)
           .map((a) => str(a.provider))

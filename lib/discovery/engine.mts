@@ -1,7 +1,17 @@
 import { localFacilities, attachEvidence } from "./directory.mts";
 import type { googleProvider } from "./google.mts";
-import type { Discovery, Facility, Query } from "./types.ts";
+import { plans, type Discovery, type Facility, type Query } from "./types.ts";
 
+export function eligible(row: Facility, q: Query) {
+  const selected = q.preference.split("|");
+  if (
+    !selected.some((x) =>
+      ["Government", "Charitable", "Private", "Nursing homes"].includes(x),
+    )
+  )
+    return true;
+  return selected.includes(row.owner);
+}
 function preference(row: Facility, q: Query) {
   return (
     Number(!!row.evidence) * 2 +
@@ -32,6 +42,15 @@ function category(row: Facility) {
     : 1;
 }
 export function rankFacilities(rows: Facility[], q: Query) {
+  if (q.expanded)
+    return [...rows].sort(
+      (a, b) =>
+        (a.distanceM ?? Number.MAX_SAFE_INTEGER) -
+          (b.distanceM ?? Number.MAX_SAFE_INTEGER) ||
+        (a.durationSec ?? Number.MAX_SAFE_INTEGER) -
+          (b.durationSec ?? Number.MAX_SAFE_INTEGER) ||
+        a.name.localeCompare(b.name),
+    );
   // Treat arrival times in the same five-minute window as comparable.
   // No route, bed, specialty, eligibility or cost is assumed.
   function timeGroup(row: Facility) {
@@ -60,15 +79,17 @@ export async function discover(
   provider?: ReturnType<typeof googleProvider>,
 ): Promise<Discovery> {
   if (!provider) {
-    const rows = await localFacilities(q);
+    const rows = (await localFacilities(q))
+      .filter(candidate)
+      .filter((row) => eligible(row, q));
     const local = rows.filter((r) => r.scope !== "area");
-    const pool = (local.length ? local : rows).filter(candidate);
+    const pool = local.length ? local : rows;
     return {
       source: "directory",
       location: q.location,
       plan: q.plan,
       found: pool.length,
-      results: rankFacilities(pool, q).slice(0, 5),
+      results: rankFacilities(pool, q).slice(0, q.expanded ? 2000 : 5),
     };
   }
   const { origin, label } = await provider.resolve(q.location);
@@ -77,7 +98,7 @@ export async function discover(
     Awaited<ReturnType<typeof provider.nearby>>[number]
   >();
   let partial = false;
-  for (const radius of [7500, 25000]) {
+  for (const radius of q.radiusM ? [q.radiusM] : [7500, 25000]) {
     try {
       for (const place of await provider.nearby(origin, radius))
         if (candidate(place) && !found.has(place.id))
@@ -87,9 +108,17 @@ export async function discover(
       partial = true;
       break;
     }
-    if (found.size >= 5) break;
+    if (
+      found.size >= 5 &&
+      !q.preference
+        .split("|")
+        .some((x) =>
+          ["Government", "Charitable", "Private", "Nursing homes"].includes(x),
+        )
+    )
+      break;
   }
-  const rows = Array.from(found.values()).slice(0, 20);
+  const rows = Array.from(found.values()).slice(0, q.expanded ? 40 : 20);
   let directoryIssue = false,
     routeIssue = false;
   if (rows.length) {
@@ -98,7 +127,31 @@ export async function discover(
         routeIssue = true;
       }),
       Promise.allSettled(
-        rows.map((row) => attachEvidence(row, row.state, q.plan)),
+        rows.map(async (row) => {
+          await attachEvidence(row, row.state, q.plan);
+          if (
+            !row.owner &&
+            q.preference
+              .split("|")
+              .some((x) =>
+                [
+                  "Government",
+                  "Charitable",
+                  "Private",
+                  "Nursing homes",
+                ].includes(x),
+              )
+          ) {
+            for (const plan of plans) {
+              const candidate = { ...row };
+              await attachEvidence(candidate, row.state, plan);
+              if (candidate.owner) {
+                row.owner = candidate.owner;
+                break;
+              }
+            }
+          }
+        }),
       ).then((out) => {
         directoryIssue = out.some((x) => x.status === "rejected");
       }),
@@ -107,10 +160,14 @@ export async function discover(
   }
   return {
     source: "google",
+    categoryUnconfirmed: !!q.preference && rows.some((row) => !row.owner),
     location: label,
     plan: q.plan,
-    found: rows.length,
-    results: rankFacilities(rows, q).slice(0, 5),
+    found: rows.filter((row) => eligible(row, q)).length,
+    results: rankFacilities(
+      rows.filter((row) => eligible(row, q)),
+      q,
+    ).slice(0, q.expanded ? 2000 : 5),
     partial,
     routeIssue,
     directoryIssue,

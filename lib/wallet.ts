@@ -5,6 +5,8 @@ export type CoverageCard = {
   name: string;
   scheme: string;
   member: string;
+  memberId?: string;
+  expiry?: string;
   file?: File;
 };
 interface Wallet extends DBSchema {
@@ -19,10 +21,10 @@ function db() {
 }
 export const sampleCard: CoverageCard = {
   id: "sample",
-  type: "Government health card",
-  name: "Sample Patient",
-  scheme: "Swasthya Sathi",
-  member: "SAMPLE-0000",
+  type: "",
+  name: "",
+  scheme: "",
+  member: "",
 };
 export async function getCards() {
   const database = await db();

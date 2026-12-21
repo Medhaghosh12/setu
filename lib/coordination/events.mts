@@ -24,7 +24,11 @@ export function authenticate(auth: string | null, digest: string | null) {
   )
     throw new Rejected("unauthorized", 401);
 }
-export function answers(raw: unknown, preferences: Preferences) {
+export function answers(
+  raw: unknown,
+  preferences: Preferences,
+  hospitalType?: string,
+) {
   const data = record(raw);
   const result: Answers = {};
   for (const k of Object.keys(fields) as (keyof Answers)[]) {
@@ -37,7 +41,7 @@ export function answers(raw: unknown, preferences: Preferences) {
         continue;
       value = entry.value;
     }
-    if (k === "deposit") {
+    if (k === "deposit" || k === "estimated_cost") {
       if (
         typeof value === "number" &&
         Number.isSafeInteger(value) &&
@@ -47,7 +51,12 @@ export function answers(raw: unknown, preferences: Preferences) {
         result[k] = value;
     } else if (value === "yes" || value === "no") result[k] = value;
   }
-  if (!preferences.coverage || preferences.coverage === "Private insurance")
+  if (
+    !preferences.coverage ||
+    ["Private insurance", "No health insurance", "Not sure"].includes(
+      preferences.coverage,
+    )
+  )
     delete result.scheme;
   if (result.scheme !== "yes") delete result.cashless;
   if (result.cashless !== "yes") {
@@ -55,6 +64,15 @@ export function answers(raw: unknown, preferences: Preferences) {
     delete result.cashless_deposit;
   }
   if (result.deposit === undefined) delete result.cashless_deposit;
+  if (hospitalType === "Government") {
+    delete result.deposit;
+    delete result.estimated_cost;
+    delete result.cashless_deposit;
+  }
+  if (!preferences.support?.includes("Ventilator support"))
+    delete result.ventilator;
+  if (!preferences.support?.includes("Oxygen support")) delete result.oxygen;
+  if (!preferences.support?.includes("Blood availability")) delete result.blood;
   if (
     !preferences.specialty &&
     (!preferences.context ||
@@ -80,11 +98,12 @@ export async function event(
   const [row] = await sql<{
     id: string;
     preferences: Preferences;
+    hospital_type: string | null;
     directory_name: string | null;
     facility_id: string;
     session_id: string | null;
   }>`
- select h.id,r.preferences,h.directory_name,h.facility_id,c.session_id from call_usage c
+ select h.hospital_type,h.id,r.preferences,h.directory_name,h.facility_id,c.session_id from call_usage c
  join hospital_enquiries h on h.id=c.enquiry_id join search_requests r on r.id=h.request_id
  where c.call_sid=${sid} and c.started_at>now()-interval '24 hours'`;
   if (!row) return start ? end : ack;
@@ -100,7 +119,10 @@ export async function event(
       sessionStart(sid, {
         callSid: sid,
         facility: { name },
-        request: row.preferences,
+        request: {
+          ...row.preferences,
+          hospitalType: row.hospital_type || undefined,
+        },
         language: row.preferences.language,
       });
     if (result) return result;
@@ -108,7 +130,11 @@ export async function event(
     return end;
   }
   if (session !== row.session_id) return ack;
-  const extracted = answers(body.structured_outputs, row.preferences);
+  const extracted = answers(
+    body.structured_outputs,
+    row.preferences,
+    row.hospital_type || undefined,
+  );
   // Empty or unrecognised insights provide no evidence. Late insights may follow end.
   await sql`with finished as (
    update call_usage set state='ended',updated_at=case when state='ended' then updated_at else now() end

@@ -13,7 +13,9 @@ export async function currentActor() {
   if (!user || !uuid(user.id)) throw new Rejected("signin", 401);
   return { id: user.id, admin: user.roles?.includes("setu-admin") === true };
 }
-export const env = (name: string) => Netlify.env.get(name)?.trim();
+export const env = (name: string) =>
+  (process.env[name] ??
+    (typeof Netlify !== "undefined" ? Netlify.env.get(name) : undefined))?.trim();
 export function live(req: Request, ctx: Context) {
   return voiceConfig(
     env,

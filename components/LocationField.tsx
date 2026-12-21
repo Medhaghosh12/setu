@@ -8,11 +8,13 @@ export default function LocationField({
   change,
   example,
   maps,
+  label = "Patient’s location",
 }: {
   maps?: boolean;
+  label?: string;
   value: string;
   change: (s: string) => void;
-  example: string;
+  example?: string;
 }) {
   const [edited, setEdited] = useState(false);
   const [suggestions, setSuggestions] = useState<string[]>([]);
@@ -46,15 +48,14 @@ export default function LocationField({
   }, [value, edited]);
   return (
     <div className="location-picker">
-      <Field label="Patient location">
+      <Field label={label}>
         <input
           required
           autoComplete="off"
           value={value}
           maxLength={150}
           list="places"
-          aria-describedby="location-guidance"
-          placeholder="Area and city, or six-digit PIN"
+          placeholder="Enter area, city or PIN code"
           onChange={(e) => {
             const text = e.target.value;
             change(text);
@@ -69,13 +70,8 @@ export default function LocationField({
           <option value={item} key={item} />
         ))}
       </datalist>
-      <p id="location-guidance" className="hint">
-        {maps === false
-          ? "Search saved directories by PIN or city. GPS and travel estimates are unavailable."
-          : "Use an area or PIN only. Suggestions and search may use Google Maps."}{" "}
-        {google && <strong>Suggestions from Google Maps.</strong>}
-      </p>
-      {!value && (
+      {google && <p className="hint">Suggestions from Google Maps.</p>}
+      {!value && example && (
         <button
           type="button"
           className="text-link"

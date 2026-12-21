@@ -1,6 +1,7 @@
 import type { Context, Config } from "@netlify/functions";
 import { verifyRequestOrigin } from "@netlify/identity";
 import { inspectVoice } from "../../lib/coordination/readiness.mts";
+import { attachBrowser, browserAvailability } from "../../lib/coordination/browser-voice.mts";
 import { getCare, setCare, favourite } from "../../lib/coordination/care.mts";
 import {
   currentActor,
@@ -64,6 +65,8 @@ export default async function enquiries(req: Request, ctx: Context) {
         page,
         params.get("favourites") === "1",
       );
+      await attachBrowser(sql,actor.id,searches);
+      const browser = browserAvailability(env, new URL(req.url).origin);
       const delegated =
         actor.admin && !focus
           ? await sql<{
@@ -74,6 +77,8 @@ export default async function enquiries(req: Request, ctx: Context) {
         ...actor,
         allowed: actor.admin || p.can_call,
         enabled: !!voice,
+        browserEnabled: browser.status === "ready",
+        browserStatus: browser.status,
         searches: searches.slice(0, 15),
         more: searches.length > 15,
         delegated: delegated.map((d) => d.id),

@@ -36,7 +36,7 @@ export default function Wallet() {
       )
         saveDraft({ ...draft, coverage: "" });
     } catch {
-      setError("Could not delete this sample. Try again.");
+      setError("Could not delete this document. Try again.");
     }
     ask(undefined);
   }
@@ -45,7 +45,7 @@ export default function Wallet() {
       <Intro
         tag="My health"
         title="Everything in one place."
-        copy="Manage sample profiles and health coverage documents on this device."
+        copy="Manage your health cards and insurance documents on this device."
       />
       <Workspace
         title="Be prepared, not burdened."
@@ -59,8 +59,11 @@ export default function Wallet() {
             {error}
           </p>
         )}
+        {cards?.length === 0 && (
+          <p>No health cards or insurance documents saved yet.</p>
+        )}
         {cards &&
-          (cards.length ? cards : [sampleCard]).map((c) => (
+          cards.map((c) => (
             <article className="card" key={c.id}>
               <h3>{c.scheme}</h3>
               <p className="hint">
@@ -68,7 +71,7 @@ export default function Wallet() {
                   ? "Example card · Not saved"
                   : (c.file?.name || c.type) + " · Saved on this device"}
               </p>
-              <Status tone="pending">Verification pending</Status>
+              <Status tone="pending">Not verified</Status>
               <div>
                 <p>Beneficiary: {c.name}</p>
                 <p>Member ID: {c.member}</p>
@@ -101,14 +104,14 @@ export default function Wallet() {
         {remove && (
           <Dialog title="Delete this document?" close={() => ask(undefined)}>
             <p>
-              This removes the {remove.scheme} sample and its details from this
-              browser.
+              This removes the {remove.scheme} document and its details from
+              this browser.
             </p>
             <button
               className="btn danger"
               onClick={() => confirmDelete(remove)}
             >
-              Delete sample
+              Delete document
             </button>
             <button className="text-link" onClick={() => ask(undefined)}>
               Cancel
@@ -118,7 +121,7 @@ export default function Wallet() {
         {people && (
           <Dialog title="Family profiles" close={() => show(false)}>
             <p>
-              Each saved sample card includes a beneficiary. Select a name to
+              Each saved card includes an insured person. Select a name to
               update their details.
             </p>
             {cards?.map((c) => (
@@ -131,7 +134,7 @@ export default function Wallet() {
               </Link>
             ))}
             <Link className="btn" href="/wallet/upload/">
-              Add sample beneficiary
+              Add health card or insurance
             </Link>
           </Dialog>
         )}

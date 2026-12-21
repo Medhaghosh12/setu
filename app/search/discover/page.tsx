@@ -13,7 +13,7 @@ import {
 import { motion, useReducedMotion } from "motion/react";
 import { Intro } from "@/components/Ui";
 import { Dialog } from "@/components/Site";
-import { loadDraft } from "@/lib/session";
+import { loadDraft, saveDraft } from "@/lib/session";
 import type { RequestData } from "@/lib/demo";
 import {
   type Discovery,
@@ -23,6 +23,8 @@ import {
 } from "@/lib/discovery/types";
 import { prepareEnquiry } from "@/lib/discovery/enquiry";
 import { SaveShortlist } from "@/components/SaveShortlist";
+import { useIdentity } from "@/components/Identity";
+import { api } from "@/lib/enquiry-client";
 import "./discovery.css";
 
 const errors: Record<string, string> = {
@@ -60,6 +62,38 @@ function coverage(r: Facility, draft: RequestData) {
     : r.evidence
       ? "Directory match · acceptance unknown"
       : "No verified match · acceptance unknown";
+}
+function BranchActions({ row, draft }: { row: Facility; draft: RequestData }) {
+  return (
+    <div className="row-actions">
+      {row.phone ? (
+        <a className="btn" href={"tel:" + row.phone}>
+          Call
+        </a>
+      ) : (
+        <span>Phone number unavailable.</span>
+      )}
+      {row.maps ? (
+        <a
+          className="btn outline-btn"
+          href={
+            "https://www.google.com/maps/dir/?api=1&origin=" +
+            encodeURIComponent(draft.location) +
+            "&destination=" +
+            encodeURIComponent(row.name + ", " + row.address) +
+            "&destination_place_id=" +
+            encodeURIComponent(row.id)
+          }
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Map
+        </a>
+      ) : (
+        <span>Branch map unavailable.</span>
+      )}
+    </div>
+  );
 }
 function Info({ item: r, draft }: { item: Facility; draft: RequestData }) {
   const source = r.evidence || r.listing;
@@ -149,7 +183,20 @@ function Compare({ rows, draft }: { rows: Facility[]; draft: RequestData }) {
     ],
     [draft.specialty || "Emergency care", () => "Unverified"],
     [draft.bed || "Bed", () => "Unknown"],
-    ["Deposit", () => "Unknown"],
+    ["Ventilator", () => "Not confirmed"],
+    ["Oxygen", () => "Not confirmed"],
+    ["Blood", () => "Not confirmed"],
+    ["Emergency services", () => "Not confirmed"],
+    ["Initial deposit", () => "Not confirmed"],
+    ["Estimated costs", () => "Not confirmed"],
+    ["Last response", () => "No hospital response"],
+    [
+      "Google reviews",
+      (r) =>
+        r.rating !== undefined && r.reviewCount !== undefined
+          ? r.rating.toFixed(1) + " / 5 · " + r.reviewCount + " reviews"
+          : "Not available",
+    ],
   ];
   return (
     <>
@@ -173,6 +220,24 @@ function Compare({ rows, draft }: { rows: Facility[]; draft: RequestData }) {
               )}
             </tr>
           ))}
+          <tr>
+            <th scope="row">Contact and directions</th>
+            {rows.map((r) => (
+              <td key={r.id}>
+                <BranchActions row={r} draft={draft} />
+                {(r.reviewsUrl || r.maps) && r.rating !== undefined && (
+                  <a
+                    className="text-link"
+                    href={r.reviewsUrl || r.maps}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Google reviews
+                  </a>
+                )}
+              </td>
+            ))}
+          </tr>
         </tbody>
       </table>
     </>
@@ -185,7 +250,7 @@ function valid(data: Discovery) {
     typeof data.plan === "string" &&
     Number.isInteger(data.found) &&
     Array.isArray(data.results) &&
-    data.results.length <= 5 &&
+    data.results.length <= 2000 &&
     (data.found === 0) === (data.results.length === 0) &&
     data.found >= data.results.length &&
     new Set(data.results.map((r) => r.id)).size === data.results.length &&
@@ -211,25 +276,39 @@ function valid(data: Discovery) {
   );
 }
 export default function DiscoveryPage() {
+  const user = useIdentity();
+  const [voiceFlow, setVoiceFlow] = useState(false);
+  const [preparing, setPreparing] = useState(false);
+  const [prepareError, setPrepareError] = useState("");
   const [draft, setDraft] = useState<RequestData>();
   const [result, setResult] = useState<Discovery>();
   const [error, warn] = useState("");
   const [directoryOnly, offline] = useState(false);
   const [attempt, retry] = useState(0);
   const [checked, select] = useState<string[]>([]);
+  const [visible, setVisible] = useState(5);
+  const [radiusM, setRadius] = useState<number>();
   const [detail, open] = useState<Facility>();
   const [comparing, compare] = useState(false);
   const reduced = useReducedMotion();
   useEffect(() => {
     setDraft(loadDraft());
+    try {
+      setVoiceFlow(sessionStorage.getItem("setu.voice.flow") === "top-two");
+    } catch {}
   }, []);
   useEffect(() => {
     if (!draft?.location) return;
+    if (voiceFlow && user === undefined) return;
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort("timeout"), 28000);
     async function search(request: RequestData) {
       try {
-        const plan = plans.find((p) => p === request.coverage) || "";
+        const plan =
+          plans.find((p) => p === request.coverage) ||
+          (["ReAssure 2.0", "ReAssure 3.0"].includes(request.coverage)
+            ? "ReAssure 2.0 / 3.0"
+            : "");
         const response = await fetch("/api/discovery", {
           method: "POST",
           signal: controller.signal,
@@ -244,6 +323,9 @@ export default function DiscoveryPage() {
             location: request.location,
             plan,
             preference: request.ownership,
+            expanded: true,
+            ...(voiceFlow ? { shortlistSize: 2 } : {}),
+            ...(radiusM ? { radiusM } : {}),
             directoryOnly,
           }),
         });
@@ -259,6 +341,46 @@ export default function DiscoveryPage() {
           return;
         }
         setResult(data);
+        if (
+          voiceFlow &&
+          user &&
+          data.receipt &&
+          data.results.length >= 2 &&
+          data.source === "google" &&
+          data.results
+            .slice(0, 2)
+            .every((r: Facility) => r.distanceM !== undefined)
+        ) {
+          setPreparing(true);
+          try {
+            const { id } = await api<{ id: string }>({
+              action: "save",
+              receipt: data.receipt,
+              preferences: {
+                context: request.context,
+                specialty: request.specialty,
+                bed: request.bed,
+                coverage: request.coverage,
+                language: request.language || "English",
+                emergencies: request.emergencies,
+                emergencyDetail: request.emergencyDetail,
+                support: request.support,
+                bloodGroup: request.bloodGroup,
+                hospitalTypes: request.hospitalTypes,
+                budget: request.budget,
+                patientName: request.patientName?.trim(),
+                patientAge: request.patientAge,
+              },
+            });
+            if (!controller.signal.aborted)
+              location.assign(
+                "/enquiries/?request=" + encodeURIComponent(id) + "&voice=1",
+              );
+          } catch (e) {
+            setPrepareError((e as Error).message);
+            setPreparing(false);
+          }
+        }
       } catch {
         if (
           !controller.signal.aborted ||
@@ -274,7 +396,31 @@ export default function DiscoveryPage() {
       clearTimeout(timeout);
       controller.abort();
     };
-  }, [draft, attempt, directoryOnly]);
+  }, [
+    draft,
+    attempt,
+    directoryOnly,
+    radiusM,
+    voiceFlow,
+    user?.id,
+    user === undefined,
+  ]);
+  function includePrivate() {
+    if (!draft) return;
+    const types = [
+      ...new Set([
+        ...(draft.hospitalTypes || draft.ownership.split("|").filter(Boolean)),
+        "Private",
+      ]),
+    ];
+    const next = { ...draft, hospitalTypes: types, ownership: types.join("|") };
+    saveDraft(next);
+    setDraft(next);
+    setResult(undefined);
+    select([]);
+    setVisible(5);
+    warn("");
+  }
   const back = draft?.remote ? "/caregiver/" : "/emergency/";
   function again(local: boolean) {
     setResult(undefined);
@@ -283,6 +429,15 @@ export default function DiscoveryPage() {
     offline(local);
     retry((n) => n + 1);
   }
+  if (preparing)
+    return (
+      <div className="wrap section" role="status">
+        <h1>Preparing two hospital enquiries…</h1>
+        <p>
+          Your voice workspace will open next. No conversation has started yet.
+        </p>
+      </div>
+    );
   if (!draft)
     return (
       <div className="wrap" role="status">
@@ -302,7 +457,12 @@ export default function DiscoveryPage() {
                 ? "Choose the patient’s location."
                 : error
                   ? "Search interrupted."
-                  : "No matching listings."
+                  : result?.categoryUnconfirmed
+                    ? "No verified hospital-type matches found"
+                    : draft.hospitalTypes?.length === 1 &&
+                        draft.hospitalTypes[0] === "Government"
+                      ? "No government hospitals found nearby"
+                      : "No matching hospitals found"
           }
           copy="For a life-threatening emergency, call 112 now. Don’t wait for SETU."
         />
@@ -324,8 +484,26 @@ export default function DiscoveryPage() {
             </p>
           ) : null}
           <div className="form-actions">
+            {!waiting && draft.location && radiusM !== 50000 && (
+              <button
+                className="btn outline-btn"
+                onClick={() => {
+                  setResult(undefined);
+                  warn("");
+                  setRadius(50000);
+                }}
+              >
+                Expand search
+              </button>
+            )}
+            {draft.hospitalTypes?.includes("Government") &&
+              !draft.hospitalTypes.includes("Private") && (
+                <button className="btn outline-btn" onClick={includePrivate}>
+                  Include private hospitals
+                </button>
+              )}
             <Link className="btn" href={back}>
-              {waiting ? "Cancel search" : "Change location"}
+              {waiting ? "Cancel search" : "Edit preferences"}
             </Link>
             {error && (
               <button
@@ -351,6 +529,11 @@ export default function DiscoveryPage() {
   const selection = checked.map((id) =>
     result.results.find((r) => r.id === id)!,
   );
+  const fartherOnly =
+    live &&
+    result.results.every(
+      (r) => r.distanceM !== undefined && r.distanceM > 7500,
+    );
   return (
     <div className="discover">
       <Intro
@@ -359,26 +542,25 @@ export default function DiscoveryPage() {
             ? "Hospital discovery · Google Maps"
             : "Hospital discovery · Saved directory"
         }
-        title="Your hospital shortlist."
-        copy="For a life-threatening emergency, call 112 now. No hospitals have been contacted."
+        title="Hospitals near the patient"
+        copy="Compare nearby hospitals based on distance, availability and health coverage."
       />
       <div className="wrap discovery-layout">
         <aside className="location-summary">
           <Link href={back} className="text-link">
-            <ArrowLeft size={16} /> Edit request
+            <ArrowLeft size={16} /> Edit search
           </Link>
           <h2>
             <MapPin aria-hidden="true" />
             {result.location}
           </h2>
           <div className="totals">
-            <strong className="display">{result.results.length}</strong>{" "}
-            shortlisted from {result.found} listing
-            {result.found !== 1 ? "s" : ""}
+            Showing {Math.min(visible, result.results.length)} of {result.found}{" "}
+            hospitals
           </div>
           <p>
             {live
-              ? "Sorted by estimated drive time in five-minute groups, then directory matches and preferences."
+              ? "Sorted by nearest driving distance"
               : result.results.every((r) => r.scope === "area")
                 ? "City or district listings only. Enter a PIN to narrow the search."
                 : "Local directory matches first. Travel estimates unavailable."}
@@ -414,10 +596,37 @@ export default function DiscoveryPage() {
           <p className="hint">
             Emergency care, beds, coverage and costs are unverified.
           </p>
-          <SaveShortlist receipt={result.receipt} draft={draft} />
+          {fartherOnly && (
+            <div className="coverage-note" role="status">
+              <strong>The matching hospitals are farther away.</strong>
+              <p>
+                The first listed match is {travel(result.results[0])}. Hospital
+                types have not changed.
+              </p>
+              <a className="text-link" href="#hospital-results">
+                View hospitals
+              </a>
+              {draft.hospitalTypes?.includes("Government") &&
+                !draft.hospitalTypes.includes("Private") && (
+                  <button className="text-link" onClick={includePrivate}>
+                    Include private hospitals
+                  </button>
+                )}
+            </div>
+          )}
+          <SaveShortlist
+            receipt={result.receipt}
+            draft={draft}
+            refresh={() => again(directoryOnly)}
+          />
+          {prepareError && <p role="alert">{prepareError}</p>}
         </aside>
-        <section className="hospital-list" aria-label="Shortlisted hospitals">
-          {result.results.map((r, i) => (
+        <section
+          id="hospital-results"
+          className="hospital-list"
+          aria-label="Shortlisted hospitals"
+        >
+          {result.results.slice(0, visible).map((r, i) => (
             <motion.article
               className="facility-row"
               key={r.id}
@@ -434,6 +643,18 @@ export default function DiscoveryPage() {
                   {r.owner && " · " + r.owner}
                 </div>
                 <h2>{r.name}</h2>
+                {r.rating !== undefined &&
+                  r.reviewCount !== undefined &&
+                  (r.reviewsUrl || r.maps) && (
+                    <a
+                      className="text-link"
+                      href={r.reviewsUrl || r.maps}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      ★ {r.rating.toFixed(1)} ({r.reviewCount} Google reviews)
+                    </a>
+                  )}
                 <p>
                   {r.address}
                   {r.pin && !r.address.includes(r.pin) && " · " + r.pin}
@@ -450,7 +671,9 @@ export default function DiscoveryPage() {
                     Verify acceptance
                   </p>
                 )}
+                <p className="hint">Hospital availability not confirmed.</p>
                 <div className="row-actions">
+                  <BranchActions row={r} draft={draft} />
                   <button className="text-link" onClick={() => open(r)}>
                     View details <ArrowUpRight size={16} />
                   </button>
@@ -458,7 +681,7 @@ export default function DiscoveryPage() {
                     <input
                       type="checkbox"
                       checked={checked.includes(r.id)}
-                      disabled={checked.length === 2 && !checked.includes(r.id)}
+                      disabled={false}
                       aria-label={"Compare " + r.name}
                       onChange={(e) =>
                         select(
@@ -477,6 +700,23 @@ export default function DiscoveryPage() {
               </div>
             </motion.article>
           ))}
+          {result.results.length > 5 && (
+            <div className="flex flex-wrap gap-4">
+              {visible < result.results.length && (
+                <button
+                  className="text-link"
+                  onClick={() => setVisible(result.results.length)}
+                >
+                  Show more hospitals ↓
+                </button>
+              )}
+              {visible > 5 && (
+                <button className="text-link" onClick={() => setVisible(5)}>
+                  Show fewer
+                </button>
+              )}
+            </div>
+          )}
           <p className="source-line">
             <Building2 size={18} />
             {live ? "Google Maps" : "Saved hospital directories"} ·{" "}
@@ -488,10 +728,11 @@ export default function DiscoveryPage() {
             <div className="compare-actions choosing">
               <button
                 className="btn"
-                disabled={checked.length !== 2}
+                disabled={checked.length < 2}
                 onClick={() => compare(true)}
               >
-                <Scale size={19} /> Compare hospitals ({checked.length}/2)
+                <Scale size={19} /> Compare selected hospitals ({checked.length}
+                ) →
               </button>
               <button className="text-link" onClick={() => select([])}>
                 Clear

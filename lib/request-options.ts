@@ -1,0 +1,68 @@
+export const emergencies = [
+  "Road accident",
+  "Chest pain",
+  "Difficulty breathing",
+  "Possible stroke",
+  "Head injury",
+  "Fall or suspected fracture",
+  "Unconscious or unresponsive",
+  "Pregnancy emergency",
+  "Other",
+  "Not sure",
+  "Burns",
+  "Seizure",
+  "Severe abdominal pain",
+  "Poisoning or overdose",
+  "Severe allergic reaction",
+];
+export const wards = [
+  "General ward",
+  "ICU",
+  "Maternity ward",
+  "Children's ward",
+  "Private room",
+  "Not sure",
+];
+export const supports = [
+  "Ventilator support",
+  "Oxygen support",
+  "Blood availability",
+];
+export const bloodGroups = [
+  "A+",
+  "A−",
+  "B+",
+  "B−",
+  "AB+",
+  "AB−",
+  "O+",
+  "O−",
+  "Not sure",
+];
+export const hospitalTypes = [
+  "Government",
+  "Charitable",
+  "Private",
+  "Nursing homes",
+];
+export const specialists = [
+  "Emergency & Trauma",
+  "Cardiology",
+  "Neurology",
+  "Orthopaedics",
+  "General Medicine",
+  "Paediatrics",
+  "Obstetrics & Gynaecology",
+  "Pulmonology",
+  "Other",
+  "Not sure",
+  "General Surgery",
+  "Neurosurgery",
+  "Gastroenterology",
+  "Nephrology",
+  "Urology",
+  "Oncology",
+  "ENT",
+  "Ophthalmology",
+  "Burns & Plastic Surgery",
+];

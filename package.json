@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "deploy:browser-preview": "node scripts/deploy-browser-preview.mjs",
     "voice:rehearse": "node scripts/voice-rehearsal.mts",
     "directory:build": "node scripts/build-insurance.mjs",
     "directory:lookup": "node scripts/lookup-insurance.mjs",
@@ -22,6 +23,8 @@
     "node": ">=22"
   },
   "dependencies": {
+    "@elevenlabs/elevenlabs-js": "^2.85.0",
+    "@elevenlabs/react": "^1.26.6",
     "@fontsource-variable/dm-sans": "^5",
     "@fontsource-variable/outfit": "^5",
     "@netlify/database": "^2.0.4",
