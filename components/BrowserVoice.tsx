@@ -5,6 +5,7 @@ import { Mic, MicOff, PhoneOff } from "lucide-react";
 import { browserRequest, type BrowserStart } from "@/lib/browser-voice";
 import type { Preferences } from "@/lib/enquiries";
 import { transcriptLine, type VoiceLine } from "@/lib/voice-transcript";
+import { voiceFailureMessage } from "@/lib/voice-connection";
 import "./browser-voice.css";
 type Props = {
   enquiry: string;
@@ -16,6 +17,8 @@ type Props = {
 };
 function Session({ enquiry, name, preferences, reload, next, finish }: Props) {
   const [transcript, setTranscript] = useState<VoiceLine[]>([]);
+  const [agentHasReplied, setAgentHasReplied] = useState(false);
+  const agentReplied = useRef(false), failed = useRef(false);
   const transcriptView = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const view = transcriptView.current;
@@ -38,15 +41,15 @@ function Session({ enquiry, name, preferences, reload, next, finish }: Props) {
       try {
         await browserRequest("ended", id);
       } catch {
-        if (mounted.current)
+        if (mounted.current && !failed.current)
           setError("Conversation ended. Refresh status to check processing.");
       }
     if (mounted.current) {
-      setPhase("ended");
+      setPhase(failed.current ? "failed" : "ended");
       try {
         await reload();
       } catch {
-        setError(
+        if (!failed.current) setError(
           "The conversation ended. Refresh the comparison to check its results.",
         );
       }
@@ -56,6 +59,11 @@ function Session({ enquiry, name, preferences, reload, next, finish }: Props) {
     micMuted: muted,
     volume,
     onMessage: (message) => {
+      if (!mounted.current) return;
+      if ((message.source === "ai" || message.role === "agent") && message.message?.trim()) {
+        agentReplied.current = true;
+        setAgentHasReplied(true);
+      }
       if (mounted.current)
         setTranscript((lines) => transcriptLine(lines, message));
     },
@@ -72,14 +80,18 @@ function Session({ enquiry, name, preferences, reload, next, finish }: Props) {
       }
       setPhase("connected");
       void browserRequest("connected", session.current.id).catch(() =>
-        setError("Connected. Status update delayed."),
+        { if (!failed.current) setError("Connected. Status update delayed."); },
       );
     },
-    onDisconnect: () => {
+    onDisconnect: (details) => {
+      const failure = !cancelled.current && voiceFailureMessage(details, agentReplied.current);
+      if (failure) { failed.current = true; setError(failure); setPhase("failed"); }
       void ended();
     },
-    onError: () => {
-      setError("The audio connection failed. Refresh status before retrying.");
+    onError: (message) => {
+      failed.current = true;
+      setError(voiceFailureMessage({reason:"error", message}, agentReplied.current)!);
+      setPhase("failed");
       conversation.endSession();
       void ended();
     },
@@ -124,7 +136,7 @@ function Session({ enquiry, name, preferences, reload, next, finish }: Props) {
         await ended();
         return;
       }
-      conversation.startSession({
+      await conversation.startSession({
         conversationToken: data.token,
         connectionType: "webrtc",
         dynamicVariables: data.variables,
@@ -132,15 +144,16 @@ function Session({ enquiry, name, preferences, reload, next, finish }: Props) {
       });
       data.token = "";
     } catch (e) {
+      if (session.current) failed.current = true;
       stop.current();
       if (session.current) void ended();
       if (!mounted.current) return;
       setError(
         (e as Error).name === "NotAllowedError"
           ? "Microphone access was denied. Allow the microphone in your browser, then try again."
-          : (e as Error).message,
+          : session.current ? voiceFailureMessage({reason:"error",message:(e as Error).message}, agentReplied.current)! : (e as Error).message,
       );
-      setPhase(session.current ? "ended" : "ready");
+      setPhase(session.current ? "failed" : "ready");
     } finally {
       busy.current = false;
     }
@@ -188,8 +201,12 @@ function Session({ enquiry, name, preferences, reload, next, finish }: Props) {
             ? "Allow microphone access"
             : phase === "connecting"
               ? "Connecting…"
+              : phase === "failed"
+                ? "Voice session failed — no completed enquiry"
               : phase === "ended"
                 ? "Conversation ended. Checking practice answers…"
+                : !agentHasReplied
+                  ? "Waiting for the agent…"
                 : conversation.isSpeaking
                   ? "SETU is speaking"
                   : muted
@@ -233,7 +250,7 @@ function Session({ enquiry, name, preferences, reload, next, finish }: Props) {
           saved after provider analysis. Audio recording is off.
         </p>
       </section>
-      {phase === "ended" && (
+      {(phase === "ended" || phase === "failed") && (
         <div className="voice-controls">
           {!next && finish && (
             <button className="btn" onClick={finish}>
@@ -267,7 +284,7 @@ function Session({ enquiry, name, preferences, reload, next, finish }: Props) {
           <Mic size={20} aria-hidden="true" /> Start voice conversation
         </button>
       )}
-      {phase !== "ready" && phase !== "ended" && (
+      {phase !== "ready" && phase !== "ended" && phase !== "failed" && (
         <div className="voice-controls">
           <button
             className="btn outline-btn"
