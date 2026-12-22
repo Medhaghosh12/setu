@@ -1,10 +1,11 @@
 "use client";
 import Link from "next/link";
 import Accessibility from "./Accessibility";
+import LanguagePicker from "./LanguagePicker";
 import { AskTrigger } from "./AskSetu";
 import { AuthRedirect, useIdentity } from "./Identity";
 import { usePathname } from "next/navigation";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   Menu,
@@ -19,12 +20,15 @@ export function Dialog({
   title,
   close,
   children,
+  closeLabel = "Close",
 }: {
   title: string;
   close: () => void;
   children: React.ReactNode;
+  closeLabel?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
   useLayoutEffect(() => {
     const previous = document.activeElement;
     const el = ref.current!;
@@ -38,7 +42,7 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
-      aria-labelledby="dialog-title"
+      aria-labelledby={titleId}
       onCancel={close}
       onClick={(e) => {
         if (e.target === ref.current) close();
@@ -46,8 +50,8 @@ export function Dialog({
     >
       <div className="stack">
         <div className="flex items-center justify-between gap-4">
-          <h2 id="dialog-title">{title}</h2>
-          <button onClick={close} aria-label="Close" className="icon">
+          <h2 id={titleId}>{title}</h2>
+          <button onClick={close} aria-label={closeLabel} className="icon">
             <X />
           </button>
         </div>
@@ -64,10 +68,11 @@ export function Header() {
   const signIn = path === "/sign-in";
   const toggle = useRef<HTMLButtonElement>(null);
   const [menu, setMenu] = useState(false);
-  const [language, setLanguage] = useState(false);
   const urgent = false;
   const showEmergency =
-    path.startsWith("/emergency") || path.startsWith("/search");
+    path.startsWith("/emergency") ||
+    path.startsWith("/search") ||
+    path === "/caregiver";
   return (
     <>
       <AuthRedirect />
@@ -96,11 +101,27 @@ export function Header() {
             id="navigation"
             aria-label="Main"
             className={menu ? "open" : ""}
-            onClick={() => setMenu(false)}
+            onClick={(event) => {
+              if ((event.target as Element).closest("a")) setMenu(false);
+            }}
           >
-            <Link href="/emergency/">Find care</Link>
-            <Link href="/#story">Our Story</Link>
-            <Link href="/wallet/">Health wallet</Link>
+            <Link
+              href="/emergency/"
+              aria-current={path.startsWith("/emergency") ? "page" : undefined}
+            >
+              Find care
+            </Link>
+            <Link href="/#story">Our story</Link>
+            <Link
+              href="/wallet/"
+              aria-current={path.startsWith("/wallet") ? "page" : undefined}
+            >
+              Health Wallet
+            </Link>
+            <AskTrigger />
+            <div className="menu-language">
+              <LanguagePicker />
+            </div>
             {!signIn && (
               <Link
                 className="menu-account"
@@ -109,35 +130,15 @@ export function Header() {
                 {user ? "Account" : "Sign in"}
               </Link>
             )}
-            <AskTrigger />
-            {showEmergency && (
-              <a href="tel:112" className="urgent-link">
-                Call 112
-              </a>
-            )}
           </nav>
-          {signIn && (
-            <Link
-              href="/emergency/"
-              className="account-find-care"
-              onClick={() => setMenu(false)}
-            >
-              Find care <ArrowRight size={16} aria-hidden="true" />
-            </Link>
-          )}
           {showEmergency && (
-            <a className="mobile-urgent" href="tel:112">
+            <a className="care-emergency" href="tel:112">
               Call 112
             </a>
           )}
-          {!signIn && (
+          {true && (
             <div className="account">
-              <button
-                aria-label="EN, language English"
-                onClick={() => setLanguage(true)}
-              >
-                <Globe2 size={17} /> EN <ChevronDown size={15} />
-              </button>
+              <LanguagePicker />
               <Link
                 className="btn outline-btn"
                 href={user ? "/enquiries/" : "/sign-in/"}
@@ -182,14 +183,6 @@ export function Header() {
           </div>
         </div>
       )}
-      {language && (
-        <Dialog title="Language" close={() => setLanguage(false)}>
-          <p>The website is currently available in English.</p>
-          <button className="btn" onClick={() => setLanguage(false)}>
-            English ✓
-          </button>
-        </Dialog>
-      )}
     </>
   );
 }
@@ -200,10 +193,10 @@ export function Footer() {
       <div className="wrap">
         <p>© {new Date().getFullYear()} SETU. All rights reserved.</p>
         <nav aria-label="Footer">
-          <Link href="/privacy/">Privacy Policy</Link>
-          <Link href="/terms/">Terms of Use</Link>
+          <Link href="/privacy/">Privacy policy</Link>
+          <Link href="/terms/">Terms of use</Link>
           <Accessibility />
-          <Link href="/contact/">Contact Us</Link>
+          <Link href="/contact/">Contact us</Link>
         </nav>
       </div>
     </footer>

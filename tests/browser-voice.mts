@@ -74,7 +74,13 @@ test("browser config denies unapproved origins and extraction preserves uncertai
     ).status,
     "limit",
   );
-  assert.equal(browserConfig((k) => k === "SETU_BROWSER_VOICE_DAILY_LIMIT" ? "0" : env[k], "https://setu.invalid")?.limit, 0);
+  assert.equal(
+    browserConfig(
+      (k) => (k === "SETU_BROWSER_VOICE_DAILY_LIMIT" ? "0" : env[k]),
+      "https://setu.invalid",
+    )?.limit,
+    0,
+  );
   assert.equal(
     browserConfig((k) => env[k], "https://other.invalid"),
     null,
@@ -87,10 +93,20 @@ test("browser config denies unapproved origins and extraction preserves uncertai
     null,
   );
   assert.equal(browserCase("Bad {{instructions}}", p), null);
-  for (const name of ["Fortis Hospital - Yeshwanthpur | Multispeciality Hospital in Bengaluru.", "Fixture Hospital | Emergency & ICU", "Fixture Hospital: Trauma Centre", "Fixture Hospital — " + "Branch services ".repeat(8)]) {
+  for (const name of [
+    "Fortis Hospital - Yeshwanthpur | Multispeciality Hospital in Bengaluru.",
+    "Fixture Hospital | Emergency & ICU",
+    "Fixture Hospital: Trauma Centre",
+    "Fixture Hospital — " + "Branch services ".repeat(8),
+  ]) {
     assert.equal(browserCase(name, p)?.hospital_name, name.trim());
   }
-  for (const name of ["Bad\nhospital", "<script>Hospital</script>", "H".repeat(301)]) assert.equal(browserCase(name, p), null);
+  for (const name of [
+    "Bad\nhospital",
+    "<script>Hospital</script>",
+    "H".repeat(301),
+  ])
+    assert.equal(browserCase(name, p), null);
   assert.deepEqual(collect(fields({ emergency: "yes" }), p).answers, {});
   const result = collect(
     fields({
@@ -190,8 +206,15 @@ test("separate hospitals, ownership, active leases, late reports and provider re
     });
   const actor = { id: owner, admin: false };
   await sql`update hospital_enquiries set directory_name=null where id=${a}`;
-  await assert.rejects(() => startBrowser(sql, actor, a, config, send, async () => undefined), /voice_listing/);
-  assert.equal(count, 0, "a failed listing lookup must not request a provider session");
+  await assert.rejects(
+    () => startBrowser(sql, actor, a, config, send, async () => undefined),
+    /voice_listing/,
+  );
+  assert.equal(
+    count,
+    0,
+    "a failed listing lookup must not request a provider session",
+  );
   await sql`update hospital_enquiries set directory_name='Lakeview Medical Centre' where id=${a}`;
   await assert.rejects(() => reserve(sql, actor, a, 10), /forbidden/);
   await assert.rejects(
@@ -294,11 +317,22 @@ test("separate hospitals, ownership, active leases, late reports and provider re
     state: string;
   }>`select state from browser_voice_sessions where id=${recovered.id}`;
   assert.equal(done.state, "done");
-  const [capped] = await sql<{status: string}>`select reserve_browser_voice(${owner},false,${a},${randomUUID()},${config.agent},'{}'::jsonb,1) as status`;
+  const [capped] = await sql<{
+    status: string;
+  }>`select reserve_browser_voice(${owner},false,${a},${randomUUID()},${config.agent},'{}'::jsonb,1) as status`;
   assert.equal(capped.status, "voice_quota");
   for (let attempt = 0; attempt < 22; attempt++) {
-    const next = await startBrowser(sql, actor, a, {...config, limit: 0}, send);
-    await applyBrowserResult(sql, report(next.conversationId, next.variables, {bed: "no"}));
+    const next = await startBrowser(
+      sql,
+      actor,
+      a,
+      { ...config, limit: 0 },
+      send,
+    );
+    await applyBrowserResult(
+      sql,
+      report(next.conversationId, next.variables, { bed: "no" }),
+    );
   }
   let accessed = false;
   await reconcileBrowser(
@@ -314,7 +348,7 @@ test("separate hospitals, ownership, active leases, late reports and provider re
   assert.equal(accessed, false);
   await assert.rejects(
     () =>
-      startBrowser(sql, actor, a, {...config, limit: 0}, async () => {
+      startBrowser(sql, actor, a, { ...config, limit: 0 }, async () => {
         throw new Error("timeout");
       }),
     /voice_uncertain/,

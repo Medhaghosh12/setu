@@ -138,7 +138,7 @@ export default function SignIn() {
             ? "Couldn’t set the password. Check the link or request another."
             : forgot
               ? "Couldn’t request the email. Try again later."
-              : "Sign-in failed. Check your email and password.",
+              : "Sign-in didn’t work. Check your details and try again.",
       );
     } finally {
       pending(false);
@@ -154,11 +154,7 @@ export default function SignIn() {
   }
   const entry = mode === "login" || registering;
   const title = {
-    login: (
-      <>
-        Good to see <span>you.</span>
-      </>
-    ),
+    login: <>Sign in</>,
     signup: (
       <>
         Join <span>SETU.</span>
@@ -170,7 +166,7 @@ export default function SignIn() {
     confirm: "Check your inbox.",
   }[mode];
   const copy = {
-    login: "Sign in to see your saved shortlists and enquiries.",
+    login: "Save family profiles and preferences for next time.",
     signup: "Save your hospital shortlists and revisit your enquiries.",
     recovery: "Set a new password for your SETU account.",
     invite: "Set a password to accept your invitation to SETU.",

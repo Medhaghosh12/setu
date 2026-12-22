@@ -15,6 +15,7 @@ export type RequestData = {
   context: string;
   bed: string;
   coverage: string;
+  coverageCategory?: import("./coverage").CoverageKind;
   ownership: string;
   specialty: string;
   budget: string;

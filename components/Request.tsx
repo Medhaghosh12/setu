@@ -38,7 +38,7 @@ const screens = {
     side: "Care starts with location.",
     note: "Enter the patient’s address, even if you’re helping from another city.",
     tone: "mint",
-    tag: "",
+    tag: "Step 1 of 3 · Location",
   },
   context: {
     title: "What’s happening?",
@@ -47,20 +47,20 @@ const screens = {
     side: "Only the essentials.",
     note: "Choose the closest description or select “Not sure”. SETU uses what you report and does not diagnose.",
     tone: "peach",
-    tag: "02 / 03  ·  Emergency context",
+    tag: "Step 2 of 3 · Care needed",
   },
   preferences: {
     title: "Hospital preferences",
-    copy: "Choose your health coverage, preferred hospital type and specialist, if needed.",
+    copy: "You can skip these choices and search now.",
     art: "preferences",
     side: "Health coverage is optional.",
     note: "Find nearby hospitals with or without a health card or insurance.",
     tone: "lilac",
-    tag: "03 / 03  ·  Your preferences",
+    tag: "Step 3 of 3 · Preferences",
   },
   caregiver: {
-    title: "Be there, even when you’re not there.",
-    copy: "Start a request on behalf of someone in another city.",
+    title: "Where is care needed?",
+    copy: "Enter the patient’s location, even if you’re in another city.",
     art: "caregiver",
     side: "Distance shouldn’t mean disconnection.",
     note: "Use the patient’s location. Search by area, city or PIN.",
@@ -97,7 +97,7 @@ export default function Request({ step }: { step: Step }) {
         ...defaults,
         location: prev.location,
         remote,
-        who: remote ? "Family member" : "",
+        who: "",
       }));
     }
   }, [user, profiles, profileError, data.personId, location, remote]);
@@ -146,12 +146,12 @@ export default function Request({ step }: { step: Step }) {
     setHydrated(true);
     if (location || remote) {
       setData(
-        draft.remote === remote && (draft.location || draft.personId)
+        draft.remote === remote
           ? draft
           : {
               ...defaults,
               remote,
-              who: remote ? "Family member" : "",
+              who: "",
               location: "",
             },
       );
@@ -225,8 +225,8 @@ export default function Request({ step }: { step: Step }) {
       );
       return;
     }
-    if (context && !(data.emergencies?.length || data.context)) {
-      setError("Select an emergency type or Not sure.");
+    if ((context || remote) && !(data.emergencies?.length || data.context)) {
+      setError("Choose an option or select ‘Not sure’.");
       return;
     }
     const next = {
@@ -234,8 +234,8 @@ export default function Request({ step }: { step: Step }) {
       location: data.location.trim(),
       coverage: skip ? "" : data.coverage,
     };
-    if (location && !next.who) {
-      setError("Select who needs care.");
+    if ((location || remote) && !next.who) {
+      setError("Choose who needs care.");
       return;
     }
     if (!next.location) {
@@ -243,9 +243,18 @@ export default function Request({ step }: { step: Step }) {
       return;
     }
     if (next.location.length < 3) {
-      setError("Enter an area and city or a six-digit PIN.");
+      setError("Enter an area, city or PIN code.");
       return;
     }
+    if (/^\d+$/.test(next.location) && next.location.length !== 6) {
+      setError("Enter a 6-digit PIN code.");
+      return;
+    }
+    if (
+      next.hospitalTypes?.length === 1 &&
+      next.hospitalTypes[0] === "Government"
+    )
+      next.budget = "";
     if (!saveDraft(next)) {
       setError(storageError);
       return;
@@ -272,12 +281,98 @@ export default function Request({ step }: { step: Step }) {
     router.push("/search/progress/");
   }
   const selectedPerson = people.find((p) => p.id === data.personId);
-  const who = (
+  const identity = (
+    <details className="patient-details">
+      <summary>Patient details (optional)</summary>
+      <div className="stack">
+        <p className="hint">
+          Saving this enquiry adds the patient details to your account. Voice
+          practice uses made-up details and excludes these identifiers.
+        </p>
+        {people.length > 0 && (
+          <Field label="Use a saved profile">
+            <select
+              value={selectedPerson?.id || ""}
+              onChange={(e) => {
+                const p = people.find((person) => person.id === e.target.value);
+                if (!p) return;
+                setData((prev) => ({
+                  ...prev,
+                  personId: p.id,
+                  who: p.relation === "Myself" ? "Myself" : "Family or friend",
+                  coverage: p.coverage,
+                  ownership: p.ownership,
+                  hospitalTypes:
+                    p.ownership === "Government / charitable first"
+                      ? ["Government", "Charitable"]
+                      : p.ownership === "Private first"
+                        ? ["Private"]
+                        : [],
+                  language: p.language,
+                  patientName: undefined,
+                  patientAge: undefined,
+                }));
+              }}
+            >
+              <option value="">Choose a profile</option>
+              {people.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {displayPerson(p)} · {p.coverage || "No plan"}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
+        <Field label="Patient’s name">
+          <input
+            id="patient-name"
+            autoComplete="off"
+            maxLength={100}
+            value={data.patientName || ""}
+            onChange={(e) => setData({ ...data, patientName: e.target.value })}
+          />
+        </Field>
+        <Field label="Age in years">
+          <input
+            id="patient-age"
+            type="text"
+            inputMode="numeric"
+            pattern="[0-9]*"
+            value={data.patientAge ?? ""}
+            onChange={(e) => {
+              if (/^\d*$/.test(e.target.value))
+                setData({
+                  ...data,
+                  patientAge:
+                    e.target.value === "" ? undefined : Number(e.target.value),
+                });
+            }}
+          />
+        </Field>
+        {profileError && (
+          <p className="hint">
+            Saved profiles couldn’t load. You can still fill in the form.
+          </p>
+        )}
+        {user && (
+          <Link className="text-link" href="/profiles/">
+            Manage profiles
+          </Link>
+        )}
+      </div>
+    </details>
+  );
+  const patientLocation = (
     <>
       <ChoiceGroup
         label="Who needs care?"
         options={["Myself", "Family or friend", "Someone else"]}
-        value={data.who ? [data.who] : []}
+        required
+        value={
+          data.who
+            ? [data.who === "Family member" ? "Family or friend" : data.who]
+            : []
+        }
         onChange={(values) =>
           setData({
             ...data,
@@ -288,100 +383,219 @@ export default function Request({ step }: { step: Step }) {
           })
         }
       />
-      {people.length > 0 && (
-        <Field label="Use a saved profile (Optional)">
-          <select
-            value={selectedPerson?.id ?? data.who}
-            onChange={(e) => {
-              const choice = e.target.value;
-              const p = people.find((person) => person.id === choice);
-              setData((prev) => ({
-                ...defaults,
-                remote,
-                location: prev.location,
-                who: p
-                  ? p.relation === "Myself"
-                    ? "Myself"
-                    : "Family member"
-                  : choice,
-                personId: p?.id,
-                language: p?.language,
-                coverage: p?.coverage ?? "",
-                ownership: p?.ownership ?? "",
-              }));
-              setError("");
-            }}
-          >
-            <option value="">
-              {remote
-                ? "Select a person"
-                : "Myself / family member / someone else"}
-            </option>
-            {people.length > 0 && (
-              <optgroup label="Saved profiles">
-                {people.map((p) => (
-                  <option value={p.id} key={p.id}>
-                    {displayPerson(p)} · {p.coverage || "No plan"}
-                  </option>
-                ))}
-              </optgroup>
-            )}
-            {!remote && <option>Myself</option>}
-            <option>Family member</option>
-            <option>Someone else</option>
-          </select>
-        </Field>
+      <LocationField
+        label={data.who === "Myself" ? "Your location" : "Patient’s location"}
+        maps={maps}
+        value={data.location}
+        change={(value) => update("location", value)}
+      />
+      {location && maps && (
+        <button
+          className="text-link locate"
+          type="button"
+          disabled={busy}
+          onClick={locate}
+        >
+          {busy ? "Locating…" : "Use my current location"}
+        </button>
       )}
-      <fieldset className="stack choice-group">
-        <legend>Patient details (Optional)</legend>
-        <Field label="Patient name (Optional)">
-          <input
-            autoComplete="off"
-            maxLength={100}
-            value={data.patientName || ""}
-            onChange={(e) => setData({ ...data, patientName: e.target.value })}
-          />
-        </Field>
-        <Field label="Patient age in years (Optional)">
-          <input
-            type="number"
-            min={0}
-            max={120}
-            step={1}
-            inputMode="numeric"
-            value={data.patientAge ?? ""}
-            onChange={(e) =>
-              setData({
-                ...data,
-                patientAge:
-                  e.target.value === "" ? undefined : Number(e.target.value),
-              })
+      {identity}
+    </>
+  );
+  const setEmergencies = (values: string[]) =>
+    setData((prev) => ({
+      ...prev,
+      emergencies: values,
+      context: values[0] || "",
+      emergencyDetail: values.includes("Other") ? prev.emergencyDetail : "",
+    }));
+  const careNeeds = (
+    <>
+      <ChoiceGroup
+        label="Type of emergency"
+        hideLegend
+        options={emergencies.slice(0, 10)}
+        value={data.emergencies || (data.context ? [data.context] : [])}
+        multiple
+        required
+        onChange={setEmergencies}
+      />
+      <details
+        className="more-choices"
+        open={
+          !!data.emergencies?.some((x) => emergencies.slice(10).includes(x)) ||
+          undefined
+        }
+      >
+        <summary>
+          <span>More emergencies</span>
+          <span>Show fewer</span>
+        </summary>
+        <ChoiceGroup
+          label="More emergencies"
+          hideLegend
+          options={emergencies.slice(10)}
+          value={data.emergencies || []}
+          multiple
+          onChange={(values) =>
+            setEmergencies([
+              ...(data.emergencies || []).filter(
+                (x) => !emergencies.slice(10).includes(x) && x !== "Not sure",
+              ),
+              ...values.filter((x) => emergencies.slice(10).includes(x)),
+            ])
+          }
+        />
+      </details>
+      {data.emergencies?.includes("Other") && (
+        <div className="stack">
+          <Field label="What happened?">
+            <textarea
+              maxLength={300}
+              value={data.emergencyDetail || ""}
+              onChange={(e) =>
+                setData({ ...data, emergencyDetail: e.target.value })
+              }
+              placeholder="Type or speak your answer"
+            />
+          </Field>
+          <DictateButton
+            label="Dictate what happened"
+            onText={(text) =>
+              setData({ ...data, emergencyDetail: text.slice(0, 300) })
             }
           />
-        </Field>
-        <p className="hint">
-          These details are optional. When you save an enquiry, they are stored
-          in your account and shared with ElevenLabs for the voice conversation.
-          The agent may state them only if the hospital asks. Use fictional
-          details for this practice flow.
-        </p>
-      </fieldset>
-      {selectedPerson && (
-        <p className="hint">
-          Using {data.coverage || "no insurance"} ·{" "}
-          {data.ownership || "all facilities"} · {data.language} opening. You
-          can change these for this search.
-        </p>
+        </div>
       )}
-      {profileError && (
-        <p className="hint">
-          Saved profiles couldn’t load. You can still fill in the form.
-        </p>
+      <ChoiceGroup
+        label="Bed or ward (optional)"
+        options={wards}
+        value={data.bed ? [data.bed] : []}
+        onChange={(values) => update("bed", values[0] || "")}
+      />
+      <ChoiceGroup
+        label="Additional support (optional)"
+        options={supports}
+        multiple
+        value={data.support || []}
+        onChange={(values) =>
+          setData({
+            ...data,
+            support: values,
+            bloodGroup: values.includes("Blood availability")
+              ? data.bloodGroup
+              : "",
+          })
+        }
+      />
+      {data.support?.includes("Blood availability") && (
+        <ChoiceGroup
+          label="Blood group (optional)"
+          options={bloodGroups}
+          value={data.bloodGroup ? [data.bloodGroup] : []}
+          onChange={(values) =>
+            setData({ ...data, bloodGroup: values[0] || "" })
+          }
+        />
       )}
-      {user && (
-        <Link className="text-link" href="/profiles/">
-          Manage profiles
-        </Link>
+    </>
+  );
+  const preferences = (
+    <>
+      <CoveragePicker
+        value={data.coverage}
+        category={data.coverageCategory}
+        onCategoryChange={(coverageCategory) =>
+          setData((prev) => ({ ...prev, coverageCategory }))
+        }
+        onChange={(text) => update("coverage", text)}
+        saved={user ? wallet : []}
+      />
+      <Link
+        className="text-link"
+        href="/wallet/upload/?from=search"
+        onClick={() => saveDraft(data)}
+      >
+        Add a health card or insurance
+      </Link>
+      {warning && <p className="hint">{warning}</p>}
+      <ChoiceGroup
+        label="Which hospitals do you prefer?"
+        options={["All hospitals", ...hospitalTypes]}
+        multiple
+        value={
+          data.hospitalTypes?.length ? data.hospitalTypes : ["All hospitals"]
+        }
+        onChange={(values) => {
+          const old = data.hospitalTypes?.length
+            ? data.hospitalTypes
+            : ["All hospitals"];
+          const added = values.find((x) => !old.includes(x));
+          const types =
+            added === "All hospitals"
+              ? []
+              : values.filter((x) => x !== "All hospitals");
+          setData({
+            ...data,
+            hospitalTypes: types,
+            ownership: types.join("|"),
+            budget:
+              types.length === 1 && types[0] === "Government"
+                ? ""
+                : data.budget,
+          });
+        }}
+      />
+      <SpecialtyPicker
+        value={data.specialty}
+        onChange={(value) => update("specialty", value)}
+      />
+      {!(
+        data.hospitalTypes?.length === 1 &&
+        data.hospitalTypes[0] === "Government"
+      ) && (
+        <ChoiceGroup
+          label="Maximum admission deposit (optional)"
+          options={[
+            "No upfront payment",
+            "Up to ₹10,000",
+            "Up to ₹25,000",
+            "Up to ₹50,000",
+            "Up to ₹1,00,000",
+            "No limit",
+          ]}
+          value={
+            data.budget
+              ? [
+                  (
+                    {
+                      "0": "No upfront payment",
+                      "10000": "Up to ₹10,000",
+                      "25000": "Up to ₹25,000",
+                      "50000": "Up to ₹50,000",
+                      "100000": "Up to ₹1,00,000",
+                      unlimited: "No limit",
+                    } as Record<string, string>
+                  )[data.budget] || data.budget,
+                ]
+              : []
+          }
+          onChange={(values) =>
+            update(
+              "budget",
+              (
+                {
+                  "No upfront payment": "0",
+                  "Up to ₹10,000": "10000",
+                  "Up to ₹25,000": "25000",
+                  "Up to ₹50,000": "50000",
+                  "Up to ₹1,00,000": "100000",
+                  "No limit": "unlimited",
+                } as Record<string, string>
+              )[values[0]] || "",
+            )
+          }
+        />
       )}
     </>
   );
@@ -395,273 +609,38 @@ export default function Request({ step }: { step: Step }) {
         copy={config.note}
       >
         <form
-          className="stack"
+          className="stack care-form"
+          data-step={step}
+          noValidate
           onSubmit={(e) => {
             e.preventDefault();
             advance();
           }}
         >
-          {(remote || location) && who}
-          {(location || remote) && (
-            <LocationField
-              label={
-                data.who === "Myself" ? "Your location" : "Patient’s location"
-              }
-              maps={maps}
-              value={data.location}
-              change={(value) => update("location", value)}
-              example={remote ? "Kolkata, West Bengal" : undefined}
-            />
-          )}
-          {location && (
-            <>
-              {maps && (
-                <button
-                  className="btn outline-btn locate"
-                  type="button"
-                  disabled={busy}
-                  onClick={locate}
-                >
-                  {busy ? "Locating…" : "Use my current location"}
-                </button>
-              )}
-            </>
-          )}
-          {(remote || prefs) && (
-            <>
-              <CoveragePicker
-                value={data.coverage}
-                onChange={(text) => update("coverage", text)}
-                saved={wallet}
-              />
-              <Link
-                className="text-link"
-                href="/wallet/upload/?from=search"
-                onClick={() => saveDraft(data)}
-              >
-                + Add health card or insurance
-              </Link>
-              {warning && <p className="hint">{warning}</p>}
-            </>
-          )}
-          {(context || remote) && (
-            <>
-              <ChoiceGroup
-                label="Type of emergency"
-                options={emergencies.slice(0, 10)}
-                value={data.emergencies || (data.context ? [data.context] : [])}
-                multiple
-                required
-                onChange={(values) =>
-                  setData((prev) => ({
-                    ...prev,
-                    emergencies: values,
-                    context: values[0] || "",
-                    emergencyDetail: values.includes("Other")
-                      ? prev.emergencyDetail
-                      : "",
-                  }))
-                }
-              />
-              <details>
-                <summary>More emergencies</summary>
-                <ChoiceGroup
-                  label="Additional emergency types"
-                  options={emergencies.slice(10)}
-                  value={data.emergencies || []}
-                  multiple
-                  onChange={(values) =>
-                    setData((prev) => ({
-                      ...prev,
-                      emergencies: [
-                        ...(prev.emergencies || []).filter(
-                          (x) => !emergencies.slice(10).includes(x),
-                        ),
-                        ...values.filter((x) =>
-                          emergencies.slice(10).includes(x),
-                        ),
-                      ],
-                      context: values[0] || prev.context,
-                    }))
-                  }
-                />
-              </details>
-              {data.emergencies?.includes("Other") && (
-                <Field label="Describe the emergency">
-                  <textarea
-                    maxLength={300}
-                    value={data.emergencyDetail || ""}
-                    onChange={(e) =>
-                      setData({ ...data, emergencyDetail: e.target.value })
-                    }
-                    placeholder="Tell us what's happening in a few words…"
-                  />
-                  <DictateButton
-                    onText={(text) =>
-                      setData({ ...data, emergencyDetail: text.slice(0, 300) })
-                    }
-                  />
-                </Field>
-              )}
-              <ChoiceGroup
-                label="Bed or ward required (Optional)"
-                options={wards}
-                value={data.bed ? [data.bed] : []}
-                onChange={(values) => update("bed", values[0] || "")}
-              />
-              <p className="hint">Skip this if you're unsure.</p>
-              <ChoiceGroup
-                label="Additional support (Optional)"
-                options={supports}
-                multiple
-                value={data.support || []}
-                onChange={(values) =>
-                  setData({
-                    ...data,
-                    support: values,
-                    bloodGroup: values.includes("Blood availability")
-                      ? data.bloodGroup
-                      : "",
-                  })
-                }
-              />
-              {data.support?.includes("Blood availability") && (
-                <ChoiceGroup
-                  label="Blood group (Optional)"
-                  options={bloodGroups}
-                  value={data.bloodGroup ? [data.bloodGroup] : []}
-                  onChange={(values) =>
-                    setData({ ...data, bloodGroup: values[0] || "" })
-                  }
-                />
-              )}
-            </>
-          )}
-          {(prefs || remote) && (
-            <>
-              <ChoiceGroup
-                label="Which hospitals do you prefer?"
-                options={["All hospitals", ...hospitalTypes]}
-                multiple
-                value={
-                  data.hospitalTypes?.length
-                    ? data.hospitalTypes
-                    : ["All hospitals"]
-                }
-                onChange={(values) => {
-                  const old = data.hospitalTypes?.length
-                    ? data.hospitalTypes
-                    : ["All hospitals"];
-                  const added = values.find((x) => !old.includes(x));
-                  const types =
-                    added === "All hospitals"
-                      ? []
-                      : values.filter((x) => x !== "All hospitals");
-                  setData({
-                    ...data,
-                    hospitalTypes: types,
-                    ownership: types.join("|"),
-                    budget:
-                      types.length === 1 && types[0] === "Government"
-                        ? ""
-                        : data.budget,
-                  });
-                }}
-              />
-              <SpecialtyPicker
-                value={data.specialty}
-                onChange={(value) => update("specialty", value)}
-              />
-              {!(
-                (data.hospitalTypes || []).length === 1 &&
-                data.hospitalTypes?.[0] === "Government"
-              ) && (
-                <>
-                  <ChoiceGroup
-                    label="How much can you pay upfront? (Optional)"
-                    options={[
-                      "₹0 · No upfront payment",
-                      "Up to ₹10,000",
-                      "Up to ₹25,000",
-                      "Up to ₹50,000",
-                      "Up to ₹1,00,000",
-                      "No budget limit",
-                    ]}
-                    value={
-                      data.budget
-                        ? [
-                            (
-                              {
-                                "0": "₹0 · No upfront payment",
-                                "10000": "Up to ₹10,000",
-                                "25000": "Up to ₹25,000",
-                                "50000": "Up to ₹50,000",
-                                "100000": "Up to ₹1,00,000",
-                                unlimited: "No budget limit",
-                              } as Record<string, string>
-                            )[data.budget] || data.budget,
-                          ]
-                        : []
-                    }
-                    onChange={(values) =>
-                      update(
-                        "budget",
-                        (
-                          {
-                            "₹0 · No upfront payment": "0",
-                            "Up to ₹10,000": "10000",
-                            "Up to ₹25,000": "25000",
-                            "Up to ₹50,000": "50000",
-                            "Up to ₹1,00,000": "100000",
-                            "No budget limit": "unlimited",
-                          } as Record<string, string>
-                        )[values[0]] || "",
-                      )
-                    }
-                  />
-                  {data.budget && (
-                    <button
-                      type="button"
-                      className="text-link"
-                      onClick={() => update("budget", "")}
-                    >
-                      Clear deposit preference
-                    </button>
-                  )}
-                </>
-              )}
-            </>
-          )}
+          {remote && <h2 className="sr-only">Patient and location</h2>}
+          {(location || remote) && patientLocation}
+          {remote && <h2>Care needs</h2>}
+          {(context || remote) && careNeeds}
+          {remote && <h2>Hospital preferences</h2>}
+          {(prefs || remote) && preferences}
           {error && (
-            <p role="alert" className="error">
+            <p role="alert" id="request-error" className="error">
               {error}
             </p>
           )}
-          <button className="btn" disabled={busy}>
-            {prefs
-              ? "Find hospitals →"
-              : remote
-                ? "Start request →"
-                : "Continue →"}
-          </button>
-          {(prefs || context) && (
-            <div className="flex flex-wrap gap-x-5">
-              {(prefs || context) && (
-                <Link
-                  className="text-link"
-                  href={prefs ? "/emergency/context/" : "/emergency/"}
-                >
-                  ← Back
-                </Link>
-              )}
-            </div>
-          )}
-          {location && (
-            <p className="hint">
-              For a life-threatening emergency,{" "}
-              <a href="tel:112">call 112 now</a>.
-            </p>
-          )}
+          <div className="form-actions care-actions">
+            {(prefs || context) && (
+              <Link
+                className="text-link"
+                href={prefs ? "/emergency/context/" : "/emergency/"}
+              >
+                Back
+              </Link>
+            )}
+            <button className="btn" disabled={busy}>
+              {prefs || remote ? "Find hospitals" : "Continue"}
+            </button>
+          </div>
         </form>
       </Workspace>
     </>

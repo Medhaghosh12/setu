@@ -1,6 +1,7 @@
 import { practiceCase } from "./exotel.mts";
 import { answers as normalize } from "../coordination/events.mts";
 import type { Preferences, Answers } from "../enquiries.ts";
+import { kindForCoverage } from "../coverage.ts";
 export type BrowserCase = Record<string, string>;
 export function browserCase(
   name: string,
@@ -10,10 +11,19 @@ export function browserCase(
   // Google listing names may include separators and long branch descriptors.
   // Keep the stricter legacy Exotel payload rules out of browser hospital names.
   const branch = typeof name === "string" ? name.trim().normalize("NFC") : "";
-  if (!branch || branch.length > 300 || !/\p{L}/u.test(branch) || /[\p{Cc}{}<>\u2028\u2029]/u.test(branch)) return null;
+  if (
+    !branch ||
+    branch.length > 300 ||
+    !/\p{L}/u.test(branch) ||
+    /[\p{Cc}{}<>\u2028\u2029]/u.test(branch)
+  )
+    return null;
   const c = practiceCase({
     facility: { name: "Hospital" },
-    request: { ...preferences, hospitalType },
+    request: {
+      ...preferences,
+      hospitalType,
+    },
     language: preferences.language,
   });
   if (!c) return null;
@@ -30,7 +40,7 @@ export function browserCase(
       preferences.budget && preferences.budget !== "unlimited"
         ? preferences.budget
         : "NONE",
-    patient_name: preferences.patientName?.trim().normalize("NFC") || "NONE",
+    patient_name: preferences.patientName?.trim() || "NONE",
     patient_age:
       preferences.patientAge === undefined
         ? "NONE"
@@ -52,8 +62,20 @@ export function browserCase(
     additional_requirements: preferences.bloodGroup
       ? "Reported blood group (unverified): " + preferences.bloodGroup
       : "NONE",
-    insurance_type: preferences.coverage ? "As selected" : "NONE",
-    insurance_provider: "NONE",
+    insurance_type:
+      preferences.coverageCategory ||
+      kindForCoverage(preferences.coverage) ||
+      (preferences.coverage ? "As selected" : "NONE"),
+    insurance_provider:
+      (
+        {
+          "Activ One": "Aditya Birla Health Insurance",
+          "Optima Secure": "HDFC ERGO",
+          "Care Supreme": "Care Health",
+          "ReAssure 2.0": "Niva Bupa",
+          "ReAssure 3.0": "Niva Bupa",
+        } as Record<string, string>
+      )[preferences.coverage] || "NONE",
     payment_preference:
       preferences.budget === "0"
         ? "No upfront deposit preference"

@@ -57,13 +57,20 @@ export default function UploadScreen() {
   const router = useRouter();
   const [card, edit] = useState<CoverageCard>(sampleCard);
   const [fromSearch, from] = useState(false);
+  const [chatReturn, setChatReturn] = useState("");
   const [error, warn] = useState("");
   const [busy, setBusy] = useState(false);
   const [blocked, block] = useState(false);
   const [newCard, isNew] = useState(true);
+  const [practiceOnly, confirmPractice] = useState(false);
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     from(params.get("from") === "search");
+    if (params.get("from") === "chat")
+      try {
+        const path = sessionStorage.getItem("setu.ask.route") || "/";
+        if (path.startsWith("/") && !path.startsWith("//")) setChatReturn(path);
+      } catch {}
     const id = params.get("card");
     if (!id) return;
     isNew(false);
@@ -96,7 +103,13 @@ export default function UploadScreen() {
       </Field>
     );
   }
-  const back = fromSearch ? "/emergency/preferences/" : "/wallet/";
+  const back =
+    chatReturn ||
+    (fromSearch
+      ? loadDraft().remote
+        ? "/caregiver/"
+        : "/emergency/preferences/"
+      : "/wallet/");
   async function save() {
     if (
       !card.type ||
@@ -116,16 +129,13 @@ export default function UploadScreen() {
       };
       await saveCard(updated);
       edit(updated);
-      if (
-        fromSearch &&
-        !saveDraft({ ...loadDraft(), coverage: updated.scheme })
-      ) {
+      if (fromSearch && !saveDraft(loadDraft())) {
         warn(storageError);
         return;
       }
       router.push(back);
     } catch {
-      warn("Couldn’t save. Check available browser storage and try again.");
+      warn("We couldn’t save this document. Try again.");
     } finally {
       setBusy(false);
     }
@@ -134,13 +144,13 @@ export default function UploadScreen() {
     <>
       <Intro
         tag="MY HEALTH"
-        title="Add your health card or insurance"
-        copy="Save your health card or insurance documents for quick access during emergencies. Documents stay in this browser."
+        title="Add a health card or insurance policy"
+        copy="Use made-up details only. Please don’t add personal health records here."
       />
       <Workspace
         art="upload"
         title="Your information stays yours."
-        copy="Enter and review your details. Automatic document reading is not connected; uploading a file does not populate the fields."
+        copy="Enter the details manually and review before saving."
       >
         <form
           className="stack"
@@ -150,15 +160,29 @@ export default function UploadScreen() {
           }}
         >
           {!blocked && (
+            <label className="choice-card">
+              <input
+                type="checkbox"
+                checked={practiceOnly}
+                onChange={(e) => confirmPractice(e.target.checked)}
+              />
+              <span>
+                I’ll only add fictional documents and made-up details. This
+                wallet stores information in this browser, without account
+                synchronisation.
+              </span>
+            </label>
+          )}
+          {!blocked && practiceOnly && (
             <>
               <label className="field upload-target relative cursor-pointer !bg-lavender">
                 <strong className="flex items-center gap-3">
                   <Upload size={20} />
-                  {card.file ? "Replace health card" : "Add health card"}
+                  {card.file ? "Replace file" : "Choose a file"}
                 </strong>
-                <span className="hint">PDF, JPG or PNG · Up to 5 MB</span>
+                <span className="hint">PDF, JPG or PNG, up to 5 MB</span>
                 <input
-                  aria-label="Choose document"
+                  aria-label="Choose a file"
                   type="file"
                   className="absolute inset-0 opacity-0 cursor-pointer"
                   accept="image/jpeg,image/png,application/pdf"
@@ -173,7 +197,11 @@ export default function UploadScreen() {
                       !file.size ||
                       file.size > 5 * 1024 * 1024
                     ) {
-                      warn("Choose a non-empty PDF, JPG or PNG up to 5 MB.");
+                      warn(
+                        file.size > 5 * 1024 * 1024
+                          ? "Choose a file of 5 MB or less."
+                          : "Choose a PDF, JPG or PNG file.",
+                      );
                       return;
                     }
                     warn("");
@@ -182,10 +210,19 @@ export default function UploadScreen() {
                 />
               </label>
               {card.file && (
-                <Preview
-                  key={card.file.name + card.file.lastModified}
-                  file={card.file}
-                />
+                <>
+                  <Preview
+                    key={card.file.name + card.file.lastModified}
+                    file={card.file}
+                  />
+                  <button
+                    type="button"
+                    className="text-link"
+                    onClick={() => edit({ ...card, file: undefined })}
+                  >
+                    Remove file
+                  </button>
+                </>
               )}
               <Field label="Document type">
                 <select
@@ -202,17 +239,32 @@ export default function UploadScreen() {
                   <option>Other</option>
                 </select>
               </Field>
-              {textField("Name of insured person", "name")}
-              {textField("Health scheme or insurance provider", "scheme")}
-              {textField("Card or policy number", "member")}
-              <Field label="Member ID (Optional)">
+              {textField(
+                card.type === "Government health card"
+                  ? "Name on health card"
+                  : "Policyholder name",
+                "name",
+              )}
+              {textField(
+                card.type === "Government health card"
+                  ? "Scheme name"
+                  : "Insurance company",
+                "scheme",
+              )}
+              {textField(
+                card.type === "Government health card"
+                  ? "Card number"
+                  : "Policy number",
+                "member",
+              )}
+              <Field label="Member ID (optional)">
                 <input
                   value={card.memberId || ""}
                   maxLength={80}
                   onChange={(e) => edit({ ...card, memberId: e.target.value })}
                 />
               </Field>
-              <Field label="Validity or policy expiry date (Optional)">
+              <Field label="Expiry date (optional)">
                 <input
                   type="date"
                   value={card.expiry || ""}
@@ -220,8 +272,7 @@ export default function UploadScreen() {
                 />
               </Field>
               <p className="hint">
-                Please review your details before saving. Documents stay in this
-                browser and are not verified by SETU.
+                Enter the details as they appear on the document.
               </p>
             </>
           )}
@@ -232,7 +283,7 @@ export default function UploadScreen() {
           )}
           <div className="form-actions">
             {!blocked && (
-              <button className="btn" disabled={busy}>
+              <button className="btn" disabled={busy || !practiceOnly}>
                 {busy ? "Please wait…" : "Save to Health Wallet"}
               </button>
             )}

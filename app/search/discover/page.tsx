@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import {
   MapPin,
@@ -25,6 +25,7 @@ import { prepareEnquiry } from "@/lib/discovery/enquiry";
 import { SaveShortlist } from "@/components/SaveShortlist";
 import { useIdentity } from "@/components/Identity";
 import { api } from "@/lib/enquiry-client";
+import { cacheProximity, enquiryPreferences } from "@/lib/proximity-cache";
 import "./discovery.css";
 
 const errors: Record<string, string> = {
@@ -67,22 +68,21 @@ function BranchActions({ row, draft }: { row: Facility; draft: RequestData }) {
   return (
     <div className="row-actions">
       {row.phone ? (
-        <a className="btn" href={"tel:" + row.phone}>
+        <a className="text-link" href={"tel:" + row.phone}>
           Call
         </a>
-      ) : (
-        <span>Phone number unavailable.</span>
-      )}
-      {row.maps ? (
+      ) : null}
+      {row.maps || row.address ? (
         <a
-          className="btn outline-btn"
+          className="text-link"
           href={
             "https://www.google.com/maps/dir/?api=1&origin=" +
             encodeURIComponent(draft.location) +
             "&destination=" +
             encodeURIComponent(row.name + ", " + row.address) +
-            "&destination_place_id=" +
-            encodeURIComponent(row.id)
+            (row.scope === "nearby"
+              ? "&destination_place_id=" + encodeURIComponent(row.id)
+              : "")
           }
           target="_blank"
           rel="noopener noreferrer"
@@ -152,6 +152,7 @@ function Info({ item: r, draft }: { item: Facility; draft: RequestData }) {
           </a>
         )}
       </div>
+      {!r.phone && <p className="hint">Phone number unavailable.</p>}
       <h3>Questions for the hospital</h3>
       <ul className="questions">
         {enquiry.questions.map(({ field, text }) => (
@@ -170,7 +171,15 @@ function Info({ item: r, draft }: { item: Facility; draft: RequestData }) {
     </>
   );
 }
-function Compare({ rows, draft }: { rows: Facility[]; draft: RequestData }) {
+function Compare({
+  rows,
+  draft,
+  remove,
+}: {
+  rows: Facility[];
+  draft: RequestData;
+  remove: (id: string) => void;
+}) {
   const fields: [string, (r: Facility) => string][] = [
     ["Hospital", (r) => r.name],
     ["Location", (r) => r.address],
@@ -181,15 +190,6 @@ function Compare({ rows, draft }: { rows: Facility[]; draft: RequestData }) {
       "Source",
       (r) => r.evidence?.directory || r.listing?.directory || "Google Maps",
     ],
-    [draft.specialty || "Emergency care", () => "Unverified"],
-    [draft.bed || "Bed", () => "Unknown"],
-    ["Ventilator", () => "Not confirmed"],
-    ["Oxygen", () => "Not confirmed"],
-    ["Blood", () => "Not confirmed"],
-    ["Emergency services", () => "Not confirmed"],
-    ["Initial deposit", () => "Not confirmed"],
-    ["Estimated costs", () => "Not confirmed"],
-    ["Last response", () => "No hospital response"],
     [
       "Google reviews",
       (r) =>
@@ -214,7 +214,15 @@ function Compare({ rows, draft }: { rows: Facility[]; draft: RequestData }) {
                   <td key={r.id}>{get(r)}</td>
                 ) : (
                   <th scope="col" key={r.id}>
-                    {get(r)}
+                    <span translate="no">{get(r)}</span>
+                    <button
+                      type="button"
+                      className="text-link"
+                      aria-label={"Remove " + r.name + " from comparison"}
+                      onClick={() => remove(r.id)}
+                    >
+                      Remove from comparison
+                    </button>
                   </th>
                 ),
               )}
@@ -280,6 +288,15 @@ export default function DiscoveryPage() {
   const [voiceFlow, setVoiceFlow] = useState(false);
   const [preparing, setPreparing] = useState(false);
   const [prepareError, setPrepareError] = useState("");
+  const prepared = useRef("");
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const [prepareAttempt, retryPreparation] = useState(0);
   const [draft, setDraft] = useState<RequestData>();
   const [result, setResult] = useState<Discovery>();
   const [error, warn] = useState("");
@@ -322,7 +339,9 @@ export default function DiscoveryPage() {
             action: "search",
             location: request.location,
             plan,
-            preference: request.ownership,
+            preference: request.hospitalTypes?.length
+              ? request.hospitalTypes.join("|")
+              : request.ownership,
             expanded: true,
             ...(voiceFlow ? { shortlistSize: 2 } : {}),
             ...(radiusM ? { radiusM } : {}),
@@ -341,46 +360,22 @@ export default function DiscoveryPage() {
           return;
         }
         setResult(data);
-        if (
-          voiceFlow &&
-          user &&
-          data.receipt &&
-          data.results.length >= 2 &&
-          data.source === "google" &&
-          data.results
-            .slice(0, 2)
-            .every((r: Facility) => r.distanceM !== undefined)
-        ) {
-          setPreparing(true);
-          try {
-            const { id } = await api<{ id: string }>({
-              action: "save",
-              receipt: data.receipt,
-              preferences: {
-                context: request.context,
-                specialty: request.specialty,
-                bed: request.bed,
-                coverage: request.coverage,
-                language: request.language || "English",
-                emergencies: request.emergencies,
-                emergencyDetail: request.emergencyDetail,
-                support: request.support,
-                bloodGroup: request.bloodGroup,
-                hospitalTypes: request.hospitalTypes,
-                budget: request.budget,
-                patientName: request.patientName?.trim(),
-                patientAge: request.patientAge,
-              },
-            });
-            if (!controller.signal.aborted)
-              location.assign(
-                "/enquiries/?request=" + encodeURIComponent(id) + "&voice=1",
-              );
-          } catch (e) {
-            setPrepareError((e as Error).message);
-            setPreparing(false);
-          }
-        }
+        try {
+          const old = JSON.parse(
+            sessionStorage.getItem("setu.discovery.selection") || "null",
+          );
+          const key = JSON.stringify([
+            request.location,
+            request.hospitalTypes || [],
+            request.coverage,
+          ]);
+          if (old?.key === key && Array.isArray(old.ids))
+            select(
+              old.ids.filter((id: string) =>
+                data.results.some((r: Facility) => r.id === id),
+              ),
+            );
+        } catch {}
       } catch {
         if (
           !controller.signal.aborted ||
@@ -405,6 +400,55 @@ export default function DiscoveryPage() {
     user?.id,
     user === undefined,
   ]);
+  useEffect(() => {
+    if (
+      !voiceFlow ||
+      !user ||
+      !draft ||
+      !result?.receipt ||
+      !result.results.length
+    )
+      return;
+    const key = result.receipt.signature + ":" + prepareAttempt;
+    if (prepared.current === key) return;
+    prepared.current = key;
+    setPreparing(true);
+    setPrepareError("");
+    void api<{ id: string }>({
+      action: "save",
+      receipt: result.receipt,
+      preferences: enquiryPreferences(draft),
+    })
+      .then(({ id }) => {
+        if (!mounted.current || prepared.current !== key) return;
+        cacheProximity(id, result, draft.location);
+        location.assign(
+          "/enquiries/?request=" + encodeURIComponent(id) + "&voice=1",
+        );
+      })
+      .catch((error) => {
+        if (mounted.current && prepared.current === key) {
+          setPrepareError(error.message);
+          setPreparing(false);
+        }
+      });
+  }, [draft, result, user?.id, voiceFlow, prepareAttempt]);
+  useEffect(() => {
+    if (!draft || !result) return;
+    try {
+      sessionStorage.setItem(
+        "setu.discovery.selection",
+        JSON.stringify({
+          key: JSON.stringify([
+            draft.location,
+            draft.hospitalTypes || [],
+            draft.coverage,
+          ]),
+          ids: checked,
+        }),
+      );
+    } catch {}
+  }, [checked, draft, result]);
   function includePrivate() {
     if (!draft) return;
     const types = [
@@ -429,7 +473,7 @@ export default function DiscoveryPage() {
     offline(local);
     retry((n) => n + 1);
   }
-  if (preparing)
+  if (preparing || (voiceFlow && user && result?.receipt && !prepareError))
     return (
       <div className="wrap section" role="status">
         <h1>Preparing two hospital enquiries…</h1>
@@ -452,19 +496,19 @@ export default function DiscoveryPage() {
           tag="Hospital discovery"
           title={
             waiting
-              ? "Searching for hospitals…"
+              ? "Finding hospitals…"
               : !draft.location
                 ? "Choose the patient’s location."
                 : error
-                  ? "Search interrupted."
+                  ? "We couldn’t load hospitals. Try again."
                   : result?.categoryUnconfirmed
-                    ? "No verified hospital-type matches found"
+                    ? "No nearby hospitals listed as government"
                     : draft.hospitalTypes?.length === 1 &&
                         draft.hospitalTypes[0] === "Government"
                       ? "No government hospitals found nearby"
-                      : "No matching hospitals found"
+                      : "No hospitals matched your search."
           }
-          copy="For a life-threatening emergency, call 112 now. Don’t wait for SETU."
+          copy=""
         />
         <div className="wrap stack">
           {waiting ? (
@@ -493,16 +537,26 @@ export default function DiscoveryPage() {
                   setRadius(50000);
                 }}
               >
-                Expand search
+                Search a wider area
               </button>
             )}
-            {draft.hospitalTypes?.includes("Government") &&
+            {!waiting &&
+              draft.hospitalTypes?.includes("Government") &&
               !draft.hospitalTypes.includes("Private") && (
                 <button className="btn outline-btn" onClick={includePrivate}>
                   Include private hospitals
                 </button>
               )}
-            <Link className="btn" href={back}>
+            <Link
+              className="btn"
+              href={
+                waiting
+                  ? back
+                  : draft.remote
+                    ? "/caregiver/#preferences"
+                    : "/emergency/preferences/"
+              }
+            >
               {waiting ? "Cancel search" : "Edit preferences"}
             </Link>
             {error && (
@@ -510,7 +564,7 @@ export default function DiscoveryPage() {
                 className="btn outline-btn"
                 onClick={() => again(directoryOnly)}
               >
-                Retry search
+                Try again
               </button>
             )}
             {(error === "provider" || result?.source === "google") &&
@@ -542,25 +596,37 @@ export default function DiscoveryPage() {
             ? "Hospital discovery · Google Maps"
             : "Hospital discovery · Saved directory"
         }
-        title="Hospitals near the patient"
-        copy="Compare nearby hospitals based on distance, availability and health coverage."
+        title={
+          result.location
+            ? "Hospitals near " + result.location
+            : "Hospitals near the patient"
+        }
+        copy="Compare travel estimates and hospital details."
       />
       <div className="wrap discovery-layout">
         <aside className="location-summary">
           <Link href={back} className="text-link">
             <ArrowLeft size={16} /> Edit search
           </Link>
-          <h2>
-            <MapPin aria-hidden="true" />
-            {result.location}
-          </h2>
+          <h2>Search preferences</h2>
+          <Link
+            className="text-link"
+            href={
+              draft.remote
+                ? "/caregiver/#preferences"
+                : "/emergency/preferences/"
+            }
+          >
+            Edit preferences
+          </Link>
+          <p>{draft.hospitalTypes?.join(" · ") || "All hospitals"}</p>
           <div className="totals">
             Showing {Math.min(visible, result.results.length)} of {result.found}{" "}
             hospitals
           </div>
           <p>
             {live
-              ? "Sorted by nearest driving distance"
+              ? "By driving distance"
               : result.results.every((r) => r.scope === "area")
                 ? "City or district listings only. Enter a PIN to narrow the search."
                 : "Local directory matches first. Travel estimates unavailable."}
@@ -593,9 +659,7 @@ export default function DiscoveryPage() {
               </p>
             </div>
           )}
-          <p className="hint">
-            Emergency care, beds, coverage and costs are unverified.
-          </p>
+
           {fartherOnly && (
             <div className="coverage-note" role="status">
               <strong>The matching hospitals are farther away.</strong>
@@ -614,18 +678,13 @@ export default function DiscoveryPage() {
                 )}
             </div>
           )}
-          <SaveShortlist
-            receipt={result.receipt}
-            draft={draft}
-            refresh={() => again(directoryOnly)}
-          />
-          {prepareError && <p role="alert">{prepareError}</p>}
         </aside>
         <section
           id="hospital-results"
           className="hospital-list"
           aria-label="Shortlisted hospitals"
         >
+          <p className="hint">Call the hospital to check availability.</p>
           {result.results.slice(0, visible).map((r, i) => (
             <motion.article
               className="facility-row"
@@ -642,7 +701,7 @@ export default function DiscoveryPage() {
                   {scope[r.scope]}
                   {r.owner && " · " + r.owner}
                 </div>
-                <h2>{r.name}</h2>
+                <h2 translate="no">{r.name}</h2>
                 {r.rating !== undefined &&
                   r.reviewCount !== undefined &&
                   (r.reviewsUrl || r.maps) && (
@@ -671,7 +730,7 @@ export default function DiscoveryPage() {
                     Verify acceptance
                   </p>
                 )}
-                <p className="hint">Hospital availability not confirmed.</p>
+
                 <div className="row-actions">
                   <BranchActions row={r} draft={draft} />
                   <button className="text-link" onClick={() => open(r)}>
@@ -707,7 +766,7 @@ export default function DiscoveryPage() {
                   className="text-link"
                   onClick={() => setVisible(result.results.length)}
                 >
-                  Show more hospitals ↓
+                  Show all {result.results.length} hospitals
                 </button>
               )}
               {visible > 5 && (
@@ -726,16 +785,35 @@ export default function DiscoveryPage() {
           </p>
           {checked.length > 0 && (
             <div className="compare-actions choosing">
+              {checked.length === 1 && (
+                <p>Select at least two hospitals to compare.</p>
+              )}
               <button
                 className="btn"
                 disabled={checked.length < 2}
                 onClick={() => compare(true)}
               >
-                <Scale size={19} /> Compare selected hospitals ({checked.length}
-                ) →
+                <Scale size={19} /> Compare {checked.length} hospitals
               </button>
               <button className="text-link" onClick={() => select([])}>
-                Clear
+                Clear selection
+              </button>
+            </div>
+          )}
+          <SaveShortlist
+            receipt={result.receipt}
+            draft={draft}
+            refresh={() => again(directoryOnly)}
+          />
+          {prepareError && (
+            <div className="stack">
+              <p role="alert">{prepareError}</p>
+              <button
+                type="button"
+                className="btn outline-btn"
+                onClick={() => retryPreparation((value) => value + 1)}
+              >
+                Retry voice enquiries
               </button>
             </div>
           )}
@@ -748,7 +826,15 @@ export default function DiscoveryPage() {
       )}
       {comparing && (
         <Dialog title="Compare hospitals" close={() => compare(false)}>
-          <Compare rows={selection} draft={draft} />
+          <Compare
+            rows={selection}
+            draft={draft}
+            remove={(id) => {
+              const next = checked.filter((x) => x !== id);
+              select(next);
+              if (next.length < 2) compare(false);
+            }}
+          />
         </Dialog>
       )}
     </div>

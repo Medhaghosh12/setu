@@ -32,9 +32,8 @@ const connections = [
 // The SVG and the native buttons use the same coordinates, in reading order.
 const stops = [
   {
-    title: "Share what’s happening",
-    detail:
-      "Enter the patient’s area or PIN and tell SETU what kind of care they need.",
+    title: "Where is care needed?",
+    detail: "Enter the patient’s area or PIN code and tell us what happened.",
     x: 105,
     y: 139,
     radius: 30,
@@ -44,8 +43,7 @@ const stops = [
   },
   {
     title: "Find nearby hospitals",
-    detail:
-      "SETU uses travel time and your preferences to shortlist up to five hospitals.",
+    detail: "Compare estimated travel times to hospitals near the patient.",
     x: 344,
     y: 107,
     radius: 51,
@@ -72,9 +70,9 @@ const stops = [
     ),
   },
   {
-    title: "AI voice enquiries",
+    title: "What to ask the hospital",
     detail:
-      "Rehearse questions about beds, specialists and insurance. The demo never calls a hospital.",
+      "Ask if a bed and a doctor are available and whether the hospital accepts your health card.",
     x: 616,
     y: 157,
     radius: 37,
@@ -83,9 +81,8 @@ const stops = [
     icon: <Hospital x={-20.5} y={-20.5} size={41} strokeWidth={1.8} />,
   },
   {
-    title: "Compare your options",
-    detail:
-      "View hospital availability, estimated costs and health coverage in one place. Missing information is shown against each result.",
+    title: "Compare hospitals",
+    detail: "See travel times and hospital details side by side.",
     x: 688,
     y: 76,
     radius: 23,
@@ -94,9 +91,8 @@ const stops = [
     icon: <Hospital x={-12} y={-12} size={24} strokeWidth={1.9} />,
   },
   {
-    title: "Multilingual WhatsApp updates",
-    detail:
-      "WhatsApp delivery is not connected yet. Your hospital comparison remains available in SETU.",
+    title: "Share SETU on WhatsApp",
+    detail: "Share the SETU homepage with a friend or family member.",
     x: 492,
     y: 65,
     radius: 30,
@@ -299,7 +295,7 @@ export default function Network() {
           className="network-node"
           type="button"
           style={position(stop)}
-          aria-label={`Step ${index + 1} of ${stops.length}, ${stop.title}`}
+          aria-label={`Step ${index + 1} of ${stops.length}. ${stop.title}`}
           aria-expanded={open === index}
           aria-controls={panelId}
           aria-describedby={open === index ? panelId + "-detail" : undefined}
@@ -320,7 +316,7 @@ export default function Network() {
       {!selected && (
         <span className="network-hint" aria-hidden="true">
           <MousePointerClick size={16} />
-          Select an icon
+          Choose an icon to see how SETU works.
         </span>
       )}
       <div
@@ -358,8 +354,8 @@ export default function Network() {
         <button
           type="button"
           className="network-replay icon"
-          aria-label="Replay the care network animation"
-          title="Replay animation"
+          aria-label="Replay tour"
+          title="Replay tour"
           onClick={() => replay(run + 1)}
         >
           <RotateCcw size={18} />

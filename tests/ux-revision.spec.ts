@@ -5,28 +5,31 @@ test("optional patient name and age survive Back and clear when the patient choi
 }) => {
   await page.goto("/emergency/");
   await page.getByRole("radio", { name: "Myself", exact: true }).check();
+  await page.getByText("Patient details (optional)", { exact: true }).click();
   await page
-    .getByLabel("Patient name (Optional)", { exact: true })
+    .getByLabel("Patient’s name", { exact: true })
     .fill("Fixture Patient");
-  await page
-    .getByLabel("Patient age in years (Optional)", { exact: true })
-    .fill("0");
+  await page.getByLabel("Age in years", { exact: true }).fill("0");
   await page.getByLabel("Your location", { exact: true }).fill("560103");
-  await page.getByRole("button", { name: "Continue →", exact: true }).click();
-  await page.getByRole("link", { name: "← Back", exact: true }).click();
-  await expect(
-    page.getByLabel("Patient name (Optional)", { exact: true }),
-  ).toHaveValue("Fixture Patient");
-  await expect(
-    page.getByLabel("Patient age in years (Optional)", { exact: true }),
-  ).toHaveValue("0");
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.getByRole("link", { name: "Back", exact: true }).click();
+  if (
+    await page.getByText("Patient details (optional)", { exact: true }).count()
+  )
+    await page.getByText("Patient details (optional)", { exact: true }).click();
+  await expect(page.getByLabel("Patient’s name", { exact: true })).toHaveValue(
+    "Fixture Patient",
+  );
+  await expect(page.getByLabel("Age in years", { exact: true })).toHaveValue(
+    "0",
+  );
   await page.getByRole("radio", { name: "Someone else", exact: true }).check();
-  await expect(
-    page.getByLabel("Patient name (Optional)", { exact: true }),
-  ).toHaveValue("");
-  await expect(
-    page.getByLabel("Patient age in years (Optional)", { exact: true }),
-  ).toHaveValue("");
+  await expect(page.getByLabel("Patient’s name", { exact: true })).toHaveValue(
+    "",
+  );
+  await expect(page.getByLabel("Age in years", { exact: true })).toHaveValue(
+    "",
+  );
 });
 test("homepage preserves seven FAQs and provides one shared accessible assistant", async ({
   page,
@@ -44,7 +47,7 @@ test("homepage preserves seven FAQs and provides one shared accessible assistant
     .getByRole("button", { name: "Ask SETU" })
     .click();
   await expect(page.getByRole("dialog")).toContainText(
-    "Your healthcare navigation assistant",
+    "What would you like help with?",
   );
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -135,7 +138,7 @@ test("farther government results keep category consent and expand comparison in 
   await expect(page.locator(".totals")).toHaveText("Showing 5 of 18 hospitals");
   await page.getByLabel("Compare Hospital 0", { exact: true }).check();
   await page.getByLabel("Compare Hospital 1", { exact: true }).check();
-  await page.getByRole("button", { name: /Show more hospitals/ }).click();
+  await page.getByRole("button", { name: /Show all .* hospitals/ }).click();
   await expect(page.locator(".facility-row")).toHaveCount(18);
   await expect(
     page.getByLabel("Compare Hospital 0", { exact: true }),
@@ -143,11 +146,9 @@ test("farther government results keep category consent and expand comparison in 
   await expect(
     page.getByRole("button", { name: /Show more hospitals/ }),
   ).toHaveCount(0);
-  await page
-    .getByRole("button", { name: /Compare selected hospitals \(2\)/ })
-    .click();
+  await page.getByRole("button", { name: /Compare 2 hospitals/ }).click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog).toContainText("No hospital response");
+  await expect(dialog).toContainText("No hospitals have been contacted");
   await expect(
     dialog.getByRole("link", { name: "Call", exact: true }).first(),
   ).toHaveAttribute("href", "tel:+918000000000");
@@ -173,7 +174,7 @@ test("guest conditional fields survive navigation and excluded blood data is cle
   await page.goto("/emergency/");
   await page.getByRole("radio", { name: "Myself", exact: true }).check();
   await page.getByLabel("Your location", { exact: true }).fill("560103");
-  await page.getByRole("button", { name: "Continue →", exact: true }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(
     page.getByText("How much can you pay upfront?", { exact: false }),
   ).toHaveCount(0);
@@ -184,7 +185,7 @@ test("guest conditional fields survive navigation and excluded blood data is cle
   await expect(
     page.getByRole("group", { name: "Blood group (Optional)" }),
   ).toHaveCount(0);
-  await page.getByRole("button", { name: "Continue →", exact: true }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByRole("checkbox", { name: "Government", exact: true }).check();
   await expect(
     page.getByRole("group", {
@@ -193,9 +194,9 @@ test("guest conditional fields survive navigation and excluded blood data is cle
   ).toHaveCount(0);
   await page.getByRole("checkbox", { name: "Charitable", exact: true }).check();
   await page
-    .getByRole("radio", { name: "₹0 · No upfront payment", exact: true })
+    .getByRole("radio", { name: "No upfront payment", exact: true })
     .check();
-  await page.getByRole("link", { name: "← Back", exact: true }).click();
+  await page.getByRole("link", { name: "Back", exact: true }).click();
   await expect(
     page.getByRole("checkbox", { name: "Not sure", exact: true }),
   ).toBeChecked();

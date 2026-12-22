@@ -9,17 +9,19 @@ export function prepareEnquiry(facility: Facility, request: RequestData) {
       field: "emergency",
       text: "Is the emergency department accepting patients now?",
     },
-    ...(context && context !== "Not sure" && context !== "Other emergency"
-      ? [
-          {
-            field: "context",
-            text:
-              "Can your team assess this emergency now (" +
-              context.toLowerCase() +
-              ")?",
-          },
-        ]
-      : []),
+    ...(request.emergencies?.length ? request.emergencies : [context])
+      .filter(
+        (value) => value && !["Not sure", "Other emergency"].includes(value),
+      )
+      .map((situation, index) => ({
+        field: "context-" + index,
+        text:
+          "Can your team assess " +
+          (situation === "Other"
+            ? request.emergencyDetail || "the reported emergency"
+            : situation.toLowerCase()) +
+          " right now?",
+      })),
     ...(specialty && !["Not sure", "Other"].includes(specialty)
       ? [
           {

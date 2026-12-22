@@ -81,7 +81,8 @@ export async function place(
       {
         headers: {
           "X-Goog-Api-Key": key,
-          "X-Goog-FieldMask": "id,displayName,attributions,nationalPhoneNumber,googleMapsUri",
+          "X-Goog-FieldMask":
+            "id,displayName,formattedAddress,attributions,nationalPhoneNumber,googleMapsUri",
         },
         signal: AbortSignal.timeout(3000),
         redirect: "error",
@@ -92,8 +93,22 @@ export async function place(
     if (row.id !== id || typeof row.displayName?.text !== "string") return null;
     return {
       name: row.displayName.text,
-      phone: typeof row.nationalPhoneNumber === "string" && /^[+\d\s()-]{6,30}$/.test(row.nationalPhoneNumber) ? row.nationalPhoneNumber : undefined,
-      maps: typeof row.googleMapsUri === "string" && /^https:\/\/(?:(?:www\.)?google\.com\/maps(?:[/?]|$)|maps\.google\.com\/(?:[?]|$)|maps\.app\.goo\.gl\/)/.test(row.googleMapsUri) ? row.googleMapsUri : undefined,
+      address:
+        typeof row.formattedAddress === "string"
+          ? row.formattedAddress
+          : undefined,
+      phone:
+        typeof row.nationalPhoneNumber === "string" &&
+        /^[+\d\s()-]{6,30}$/.test(row.nationalPhoneNumber)
+          ? row.nationalPhoneNumber
+          : undefined,
+      maps:
+        typeof row.googleMapsUri === "string" &&
+        /^https:\/\/(?:(?:www\.)?google\.com\/maps(?:[/?]|$)|maps\.google\.com\/(?:[?]|$)|maps\.app\.goo\.gl\/)/.test(
+          row.googleMapsUri,
+        )
+          ? row.googleMapsUri
+          : undefined,
       attribution: row.attributions
         ?.map((a: { provider: string }) => a.provider)
         .filter(Boolean),

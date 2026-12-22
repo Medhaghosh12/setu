@@ -1,3 +1,4 @@
+import { chooseCoverage } from "./coverage-helper";
 import { expect, test, type Page } from "@playwright/test";
 import { defaults, demoSnapshot, schemeStatus } from "../lib/demo";
 
@@ -45,22 +46,20 @@ test("guest request, live results, refresh, comparison and details", async ({
   page.on("pageerror", (e) => errors.push(e.message));
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/");
-  await page.getByText("Find Emergency Care →").click();
+  await page.getByText("Find emergency care").click();
   await expect(page.getByRole("button", { name: /^Try / })).toHaveCount(0);
   await page.getByLabel("Patient’s location").fill("560103");
   await page.getByRole("radio", { name: "Myself", exact: true }).check();
-  await page.getByText("Continue →").click();
+  await page.getByText("Continue").click();
   await page
     .getByRole("checkbox", { name: "Road accident", exact: true })
     .check();
   await page.getByRole("radio", { name: "ICU", exact: true }).check();
-  await page.getByText("Continue →").click();
+  await page.getByText("Continue").click();
   await page
     .getByRole("radio", { name: "Emergency & Trauma", exact: true })
     .check();
-  await page
-    .getByLabel("Health card or insurance (Optional)")
-    .selectOption("Swasthya Sathi");
+  await chooseCoverage(page, "Swasthya Sathi");
   await rehearse(page);
   await expect(page.getByText("ICU bed reported available")).toBeVisible({
     timeout: 11000,
@@ -116,8 +115,13 @@ test("caregiver search keeps early replies after cancellation", async ({
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  await page.getByRole("link", { name: "Help someone else" }).click();
-  await page.getByText("Try Kolkata, West Bengal").click();
+  await page.getByRole("link", { name: "Find care for someone else" }).click();
+  await page
+    .getByLabel("Patient’s location", { exact: true })
+    .fill("Kolkata, West Bengal");
+  await page
+    .getByRole("radio", { name: "Family or friend", exact: true })
+    .check();
   await expect(page.getByLabel("Patient’s location")).toHaveValue(
     "Kolkata, West Bengal",
   );
@@ -149,41 +153,44 @@ test("sample upload, preview, persistence, editing and deletion", async ({
   page,
 }) => {
   await page.goto("/wallet/");
-  await page.getByText("Add health document →").click();
-  const file = page.getByLabel("Choose document");
+  await page.getByText("Add a document").click();
+  const file = page.getByLabel("Choose a file");
+  await page.getByRole("checkbox").check();
   await file.setInputFiles({
     name: "example.txt",
     mimeType: "text/plain",
     buffer: Buffer.from("demo"),
   });
-  await expect(page.locator("main [role=alert]")).toContainText("non-empty");
+  await expect(page.locator("main [role=alert]")).toContainText(
+    "Choose a PDF, JPG or PNG",
+  );
   await file.setInputFiles("public/art/hero.png");
   await expect(page.getByAltText("Selected document")).toBeVisible();
+  await page.getByRole("checkbox", { name: /I’ll only add fictional/ }).check();
   await page
     .getByRole("combobox", { name: "Document type", exact: true })
     .selectOption("Government health card");
-  await page.getByLabel("Name of insured person").fill("Test Person");
-  await page.getByLabel("Card or policy number").fill("TEST-123");
-  await page
-    .getByLabel("Health scheme or insurance provider")
-    .fill("Test scheme");
+  await page.getByLabel("Name on health card").fill("Test Person");
+  await page.getByLabel("Card number").fill("TEST-123");
+  await page.getByLabel("Scheme name").fill("Test scheme");
   await page.getByText("Save to Health Wallet").click();
   await expect(page.getByText("Test scheme")).toBeVisible();
   await page.reload();
   await page.getByText("Review details").click();
+  await page.getByRole("checkbox", { name: /I’ll only add fictional/ }).check();
   await expect(page.getByText("hero.png")).toBeVisible();
-  await page.getByLabel("Name of insured person").fill("New sample");
+  await page.getByLabel("Name on health card").fill("New sample");
   await page.getByText("Save to Health Wallet").click();
   await expect(page.getByText("Beneficiary: New sample")).toBeVisible();
-  await page.getByText("Delete", { exact: true }).click();
-  await page.getByText("Delete document").click();
+  await page.getByText("Remove", { exact: true }).click();
+  await page.getByText("Remove document").click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(
-    page.getByText("No health cards or insurance documents saved yet."),
+    page.getByText("No health cards or policies saved yet."),
   ).toBeVisible();
   await page.reload();
   await expect(
-    page.getByText("No health cards or insurance documents saved yet."),
+    page.getByText("No health cards or policies saved yet."),
   ).toBeVisible();
   await expect(page.getByText("Test scheme")).toHaveCount(0);
 });
@@ -206,23 +213,22 @@ test("geolocation, optional upload then continue without insurance", async ({
   await page
     .getByRole("radio", { name: "Family or friend", exact: true })
     .check();
-  await page.getByText("Continue →").click();
+  await page.getByText("Continue").click();
   await page.getByRole("checkbox", { name: "Other", exact: true }).check();
-  await page.getByText("Continue →").click();
-  await page.getByText("+ Add health card or insurance").click();
+  await page.getByText("Continue").click();
+  await page.getByText("Add a health card or insurance").click();
+  await page.getByRole("checkbox", { name: /I’ll only add fictional/ }).check();
   await page
     .getByRole("combobox", { name: "Document type", exact: true })
     .selectOption("Government health card");
-  await page.getByLabel("Name of insured person").fill("Test Person");
-  await page
-    .getByLabel("Health scheme or insurance provider")
-    .fill("Swasthya Sathi");
-  await page.getByLabel("Card or policy number").fill("TEST-123");
+  await page.getByLabel("Name on health card").fill("Test Person");
+  await page.getByLabel("Scheme name").fill("Swasthya Sathi");
+  await page.getByLabel("Card number").fill("TEST-123");
   await page.getByText("Save to Health Wallet").click();
   await expect(
     page.getByLabel("Health card or insurance (Optional)"),
-  ).toHaveValue("Swasthya Sathi");
-  await page.getByLabel("Health card or insurance (Optional)").selectOption("");
+  ).toHaveValue("");
+  await chooseCoverage(page, "");
   await rehearse(page);
   await expect(page.getByText("Enquiry activity")).toBeVisible();
   await page.getByText("Cancel remaining enquiries").click();
@@ -317,7 +323,12 @@ test("a failed or malformed update never advances the dashboard", async ({
 }) => {
   const path = "**/.netlify/functions/demo-events**";
   await page.goto("/caregiver/");
-  await page.getByText("Try Kolkata, West Bengal").click();
+  await page
+    .getByLabel("Patient’s location", { exact: true })
+    .fill("Kolkata, West Bengal");
+  await page
+    .getByRole("radio", { name: "Family or friend", exact: true })
+    .check();
   const urls: string[] = [];
   let step = 0;
   await page.route(path, async (route) => {
@@ -366,7 +377,7 @@ test("care network replays and responds to a change in motion preference", async
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/");
-  const replay = page.getByRole("button", { name: /Replay the care network/ });
+  const replay = page.getByRole("button", { name: /Replay tour/ });
   await expect(page.locator(".network-stop")).toHaveCount(5);
   await expect(page.locator(".travellers")).toBeVisible();
   await replay.click();
@@ -419,14 +430,17 @@ test("keyboard navigation, reduced motion and WhatsApp privacy", async ({
   await expect(page.locator("#navigation a").first()).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(toggle).toBeFocused();
-  const whatsapp = page.getByRole("button", { name: "Use WhatsApp" });
+  const whatsapp = page.getByRole("button", {
+    name: "Share SETU on WhatsApp",
+    exact: true,
+  });
   await whatsapp.focus();
   await page.keyboard.press("Space");
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
   const link = await dialog.getByRole("link").getAttribute("href");
   expect(new URL(link!).searchParams.get("text")).toBe(
-    "Explore the SETU demo " + new URL(page.url()).origin,
+    "Find care with SETU: " + new URL(page.url()).origin + "/",
   );
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);

@@ -41,6 +41,7 @@ for (const allowed of [false, true]) {
           specialty: "Cardiology",
           bed: "ICU bed",
           coverage: "Ayushman Bharat PM-JAY",
+          support: ["Oxygen support"],
         },
         items: [
           {
@@ -94,8 +95,16 @@ for (const allowed of [false, true]) {
         ? namesReady.then(() =>
             r.fulfill({
               json: {
-                a: { name: "Lakeview Medical Centre", phone: "080 1234 5678", maps: "https://www.google.com/maps/?cid=123" },
-                b: { name: "River Hospital", phone: "080 8765 4321", maps: "https://www.google.com/maps/?cid=456" },
+                a: {
+                  name: "Lakeview Medical Centre",
+                  phone: "080 1234 5678",
+                  maps: "https://www.google.com/maps/?cid=123",
+                },
+                b: {
+                  name: "River Hospital",
+                  phone: "080 8765 4321",
+                  maps: "https://www.google.com/maps/?cid=456",
+                },
               },
             }),
           )
@@ -134,7 +143,9 @@ for (const allowed of [false, true]) {
     const cells = page.getByRole("table");
     if (allowed) {
       await expect(
-        page.getByRole("button", { name: "Start browser demo for Listing 1" }),
+        page.getByRole("button", {
+          name: "Open conversation for Listing 1",
+        }),
       ).toBeDisabled();
     }
     releaseNames();
@@ -142,32 +153,54 @@ for (const allowed of [false, true]) {
       page.getByText("Phone demos are switched off.", { exact: false }),
     ).toHaveCount(0);
     await expect(
-      page.getByText("You play the hospital admissions desk", { exact: false }),
+      page.getByText("Responses appear as each conversation is analysed.", {
+        exact: false,
+      }),
     ).toBeVisible();
     await expect(
       page.getByRole("button", {
-        name: "Start browser demo for Lakeview Medical Centre",
+        name: "Open conversation for Lakeview Medical Centre",
       }),
     ).toBeEnabled();
     if (allowed) {
-      await expect(page.getByRole("link", {name:"Call Lakeview Medical Centre",exact:true})).toHaveAttribute("href","tel:08012345678");
-      await expect(page.getByRole("link", {name:"Map for River Hospital",exact:true})).toHaveAttribute("href","https://www.google.com/maps/?cid=456");
+      await expect(
+        page.getByRole("link", {
+          name: "Call Lakeview Medical Centre",
+          exact: true,
+        }),
+      ).toHaveAttribute("href", "tel:08012345678");
+      await expect(
+        page.getByRole("link", { name: "Map for River Hospital", exact: true }),
+      ).toHaveAttribute("href", "https://www.google.com/maps/?cid=456");
       const viewport = page.viewportSize();
-      await page.screenshot({path:".tools/comparison-desktop.png",fullPage:true});
-      await page.setViewportSize({width:390,height:844});
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-      await page.screenshot({path:".tools/comparison-mobile.png",fullPage:true});
+      await page.screenshot({
+        path: ".tools/comparison-desktop.png",
+        fullPage: true,
+      });
+      await page.setViewportSize({ width: 390, height: 844 });
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+      await page.screenshot({
+        path: ".tools/comparison-mobile.png",
+        fullPage: true,
+      });
       if (viewport) await page.setViewportSize(viewport);
     }
-    await expect(page.getByRole("rowheader", {name:"Requested criteria matched",exact:true})).toBeVisible();
+    await expect(
+      page.getByRole("rowheader", {
+        name: "Requested criteria matched",
+        exact: true,
+      }),
+    ).toBeVisible();
     await expect(cells).toContainText("₹10,000");
     await expect(cells).toContainText("₹50,000");
     await expect(cells).toContainText("₹40,000");
-    const oxygen = cells
-      .getByRole("row")
-      .filter({
-        has: page.getByRole("rowheader", { name: "Oxygen now", exact: true }),
-      });
+    const oxygen = cells.getByRole("row").filter({
+      has: page.getByRole("rowheader", { name: "Oxygen now", exact: true }),
+    });
     await expect(oxygen.getByRole("cell").nth(0)).toHaveText("Yes");
     await expect(oxygen.getByRole("cell").nth(1)).toHaveText("No");
     await expect(cells).toContainText("₹12,000–₹18,000");
@@ -178,14 +211,15 @@ for (const allowed of [false, true]) {
     await expect(row.getByRole("cell").nth(1)).toHaveText("No");
     await page
       .getByRole("button", {
-        name: "Start browser demo for Lakeview Medical Centre",
+        name: "Open conversation for Lakeview Medical Centre",
       })
       .click();
     const dialog = page.getByRole("dialog");
-    await expect(dialog).toContainText("You’re playing the admissions desk");
+    await expect(dialog).toContainText("Lakeview Medical Centre");
+    await expect(dialog).not.toContainText("playing the admissions desk");
     await expect(
       dialog.getByRole("log", { name: "Live conversation transcript" }),
-    ).toContainText("transcribed replies");
+    ).toHaveCount(0);
     for (const width of [1440, 834, 390, 320]) {
       await page.setViewportSize({ width, height: 900 });
       expect(
@@ -197,9 +231,8 @@ for (const allowed of [false, true]) {
           fullPage: true,
         });
     }
-    await dialog
-      .getByRole("button", { name: "Start voice conversation" })
-      .click();
+    await dialog.getByRole("checkbox").check();
+    await dialog.getByRole("button", { name: "Start conversation" }).click();
     await expect(dialog.getByRole("alert")).toContainText(
       "Microphone access was denied",
     );
@@ -209,9 +242,7 @@ for (const allowed of [false, true]) {
         value: async () => ({ getTracks: () => [{ stop() {} }] }),
       }),
     );
-    await dialog
-      .getByRole("button", { name: "Start voice conversation" })
-      .click();
+    await dialog.getByRole("button", { name: "Start conversation" }).click();
     await expect(dialog.getByRole("alert")).toContainText(
       "Finish the active conversation",
     );
@@ -220,16 +251,17 @@ for (const allowed of [false, true]) {
     await expect(dialog).toHaveCount(0);
     await expect(
       page.getByRole("button", {
-        name: "Start browser demo for Lakeview Medical Centre",
+        name: "Open conversation for Lakeview Medical Centre",
       }),
     ).toBeFocused();
+    await page.setViewportSize({ width: 1280, height: 900 });
     await page.reload();
     await expect(cells).toContainText("₹12,000–₹18,000");
     browserEnabled = false;
     await page.reload();
     await expect(
       page.getByRole("button", {
-        name: "Start browser demo for Lakeview Medical Centre",
+        name: "Open conversation for Lakeview Medical Centre",
       }),
     ).toBeDisabled();
     await expect(

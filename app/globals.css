@@ -18,9 +18,9 @@
   --color-forest: #245b3c;
 }
 :root {
-  --pad: max(24px, 4.75vw);
-  --section: max(48px, 6vw);
   --ease-settle: cubic-bezier(0.22, 1, 0.36, 1);
+  --pad: clamp(12px, 1.8vw, 24px);
+  --section: clamp(40px, 5vw, 72px);
 }
 .menu-account {
   display: none;
@@ -36,12 +36,12 @@ body {
   margin: 0;
   background: var(--color-cream);
   color: var(--color-deep);
-  font:
-    400 17px/1.4 "DM Sans Variable",
-    sans-serif;
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
+  font:
+    400 16px/1.5 "DM Sans Variable",
+    sans-serif;
 }
 main {
   flex: 1;
@@ -80,8 +80,11 @@ h3 {
   text-transform: uppercase;
 }
 .wrap {
-  width: 100%;
   padding: var(--pad);
+  max-width: 1360px;
+  margin-inline: auto;
+  width: 100%;
+  padding-inline: var(--pad);
 }
 .skip {
   position: absolute;
@@ -167,12 +170,17 @@ header {
 }
 .nav {
   padding: clamp(14px, 1.35vw, 24px) var(--pad);
+  min-height: 72px;
+  padding-block: 10px;
+  display: flex;
+  align-items: center;
+  gap: 24px;
 }
 .brand {
-  font-size: 42px;
   letter-spacing: -0.035em;
   gap: 4px;
-  margin-left: -0.15em;
+  font-size: 36px;
+  margin-left: 0;
 }
 .ribbons {
   position: relative;
@@ -234,7 +242,7 @@ nav a:hover,
     color: var(--color-purple);
   }
 }
-@media (max-width: 980px) {
+@media (max-width: 1100px) {
   .mobile-urgent {
     display: inline-flex;
     min-height: 44px;
@@ -331,20 +339,32 @@ dialog h2 {
   }
   .brand {
     width: auto;
+    font-size: 36px;
+    margin-left: 0;
   }
   .nav {
     padding: 16px var(--pad);
+    min-height: 72px;
+    padding-block: 10px;
+    display: flex;
+    align-items: center;
+    gap: 24px;
   }
 }
-@media (max-width: 980px) {
+@media (max-width: 1100px) {
   .nav {
-    gap: 12px;
     padding: 14px var(--pad);
+    min-height: 72px;
+    padding-block: 10px;
+    display: flex;
+    align-items: center;
+    gap: 24px;
   }
   .brand {
-    font-size: 34px;
     gap: 4px;
     margin-right: auto;
+    font-size: 36px;
+    margin-left: 0;
   }
   .ribbons {
     width: 40px;
@@ -390,15 +410,22 @@ dialog h2 {
 }
 @media (max-width: 600px) {
   :root {
-    --pad: 20px;
-    --section: 20px;
+    --pad: 12px;
+    --section: clamp(40px, 5vw, 72px);
   }
   body {
     font-size: 16px;
+    font:
+      400 16px/1.5 "DM Sans Variable",
+      sans-serif;
   }
   .nav {
-    gap: 5px;
     padding: 12px 14px;
+    min-height: 72px;
+    padding-block: 10px;
+    display: flex;
+    align-items: center;
+    gap: 24px;
   }
   .account {
     gap: 6px;
@@ -413,8 +440,9 @@ dialog h2 {
     font-size: 14px;
   }
   .brand {
-    font-size: 30px;
     gap: 2px;
+    font-size: 36px;
+    margin-left: 0;
   }
   .ribbons {
     width: 34px;
@@ -573,6 +601,7 @@ footer .links :is(a, button) {
 }
 .compact-footer {
   padding: 24px 0;
+  padding-block: 20px;
 }
 .compact-footer > .wrap {
   padding-block: 0;
@@ -647,27 +676,36 @@ footer .links :is(a, button) {
   padding: 0;
 }
 .choice-group legend {
-  font-weight: 700;
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: 600;
   margin-bottom: 12px;
 }
 .choice-group > div {
-  display: flex;
   flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 .choice-card {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 16px;
-  min-height: 48px;
-  border: 1px solid var(--color-line);
   border-radius: 12px;
   cursor: pointer;
+  gap: 10px;
+  padding: 12px;
+  min-height: 48px;
+  border: 1px solid #92859f;
+  font-weight: 400;
+  font-size: 16px;
+  line-height: 24px;
+  min-width: 0;
+  align-items: start;
 }
 .choice-card.selected {
   border-color: var(--color-purple);
   background: var(--color-lavender);
+  font-weight: 400;
+  border-width: 1px;
 }
 .choice-card:focus-within {
   outline: 3px solid #2473c8;
@@ -689,4 +727,203 @@ footer .links :is(a, button) {
 }
 .compact-footer {
   background: var(--color-deep);
+  padding-block: 20px;
+}
+
+input,
+select,
+textarea,
+button {
+  font-family: inherit;
+}
+.nav nav > a:not(.menu-account),
+.nav nav > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 0;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 600;
+  margin: 0;
+}
+.nav [aria-current="page"] {
+  text-decoration: underline;
+  text-underline-offset: 6px;
+}
+.care-emergency {
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--color-danger);
+  padding: 10px 0;
+}
+.choice-card input {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  margin-top: 3px;
+  accent-color: var(--color-purple);
+}
+.choice-card > span {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.choice-card small {
+  display: block;
+  color: var(--color-muted);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 20px;
+}
+.more-choices summary > span:last-child {
+  display: none;
+}
+.more-choices[open] summary > span:first-child {
+  display: none;
+}
+.more-choices[open] summary > span:last-child {
+  display: inline;
+}
+.more-choices > fieldset {
+  margin-top: 12px;
+}
+.patient-details > .stack {
+  margin-top: 16px;
+}
+.policy-page,
+.policy-content {
+  max-width: 72ch;
+}
+@media (max-width: 1100px) {
+  .nav {
+    gap: 14px;
+  }
+}
+@media (max-width: 800px) {
+  .nav {
+    min-height: 64px;
+    padding-block: 8px;
+  }
+  .brand {
+    font-size: 30px;
+  }
+  .care-emergency {
+    margin-inline-start: auto;
+  }
+  .account {
+    margin-inline-start: auto;
+  }
+}
+@media (max-width: 420px) {
+  .nav {
+    gap: 10px;
+  }
+}
+.menu-language {
+  display: none;
+}
+.language-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.language-content {
+  max-height: 70dvh;
+  overflow: auto;
+}
+.language-options {
+  display: grid;
+  gap: 4px;
+}
+.language-options button {
+  display: grid;
+  grid-template-columns: 1fr 1fr 20px;
+  gap: 10px;
+  text-align: start;
+  align-items: center;
+  min-height: 52px;
+  padding: 10px;
+  border-radius: 8px;
+  font-family: "Nirmala UI", "Noto Sans", sans-serif;
+}
+.language-options [aria-pressed="true"] {
+  background: var(--color-lavender);
+}
+.language-options small {
+  display: block;
+  font-size: 12px;
+}
+@media (max-width: 800px) {
+  .menu-language {
+    display: block;
+  }
+  .nav:has(nav.open) > .account .language-trigger {
+    display: none;
+  }
+}
+dialog:has(.ask-panel) {
+  position: fixed;
+  inset: auto 24px 24px auto;
+  width: min(400px, calc(100vw - 32px));
+  max-height: 88dvh;
+  padding: 20px;
+  border-radius: 18px;
+}
+.ask-panel {
+  max-height: calc(88dvh - 100px);
+  overflow: auto;
+  gap: 16px;
+}
+.ask-toolbar,
+.chat-send {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ask-toolbar .text-link {
+  font-size: 13px;
+}
+.ask-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.ask-actions .btn {
+  font-size: 14px;
+  line-height: 20px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  min-height: 48px;
+  text-align: start;
+}
+.chat-composer {
+  position: sticky;
+  bottom: 0;
+  background: var(--color-cream);
+  padding-top: 12px;
+  gap: 8px;
+}
+.chat-composer textarea {
+  min-height: 70px;
+  resize: vertical;
+}
+.chat-send .btn {
+  min-height: 44px;
+  padding: 8px 24px;
+}
+@media (max-width: 600px) {
+  dialog:has(.ask-panel) {
+    inset: auto 0 0;
+    width: 100%;
+    max-height: 90dvh;
+    padding: 18px;
+    border-radius: 18px 18px 0 0;
+  }
 }

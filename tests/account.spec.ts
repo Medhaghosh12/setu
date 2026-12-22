@@ -1,3 +1,4 @@
+import { chooseCoverage } from "./coverage-helper";
 import { test, expect, type Page } from "@playwright/test";
 import type { Account, Saved } from "../lib/enquiries";
 import type { CareRecord } from "../lib/care";
@@ -105,7 +106,7 @@ test("signed-in Find hospitals prepares two cases and opens the first voice pane
   await page.goto("/search/discover/");
   await expect(page).toHaveURL(new RegExp("request=" + id + "&voice=1"));
   await expect(page.getByRole("dialog")).toContainText("First Hospital");
-  await expect(page.getByRole("dialog")).toContainText("Fixture Patient");
+  await expect(page.getByRole("dialog")).not.toContainText("Fixture Patient");
   expect(saved).toBe(true);
   expect(voiceRequests).toBe(0);
   await page.keyboard.press("Escape");
@@ -145,6 +146,7 @@ test.beforeEach(async ({ page, baseURL }) => {
 });
 
 async function screens(page: Page, view: string) {
+  const initialViewport = page.viewportSize();
   for (const width of [1440, 834, 390, 320]) {
     const height = width === 320 ? 640 : 880;
     await page.setViewportSize({ width, height });
@@ -200,6 +202,7 @@ async function screens(page: Page, view: string) {
         fullPage: true,
       });
   }
+  if (initialViewport) await page.setViewportSize(initialViewport);
 }
 
 test("password visibility, recovery and quick guest access work on a small phone", async ({
@@ -223,6 +226,7 @@ test("password visibility, recovery and quick guest access work on a small phone
   const guest = page
     .getByRole("banner")
     .getByRole("link", { name: "Find care", exact: true });
+  await page.getByRole("button", { name: "Open menu", exact: true }).click();
   await expect(guest).toBeInViewport();
   await guest.click();
   await expect(page).toHaveURL(/\/emergency\/$/);
@@ -354,6 +358,12 @@ test("profiles, preferences and private prefill across reloads", async ({
         },
       });
     const body = route.request().postDataJSON();
+    if (body.action === "save") {
+      expect(body.preferences.language).toBe("Hindi");
+      return route.fulfill({
+        json: { id: "81453a82-2308-4c44-bc0a-047a88111119" },
+      });
+    }
     if (body.action === "saveProfiles") {
       expect(body.owner).toEqual(saved.owner);
       expect(body.revision).toEqual(saved.revision);
@@ -385,58 +395,74 @@ test("profiles, preferences and private prefill across reloads", async ({
     await page.getByLabel(field).selectOption(value);
   await screens(page, "care-dialog");
   await button("Save profile").click();
-  await expect(page.getByText("Profile saved.")).toBeVisible();
+  await expect(page.getByText("Profile saved")).toBeVisible();
   await page
-    .getByLabel("Preferred update method")
+    .getByLabel("How would you like to get updates?")
     .selectOption("Ask me on WhatsApp");
-  await expect(page.getByText("Update preference saved.")).toBeVisible();
+  await expect(page.getByText("Preference saved")).toBeVisible();
   await page.reload();
   await expect(page.getByText("Papa · Father")).toBeVisible();
-  await expect(page.getByLabel("Preferred update method")).toHaveValue(
-    "Ask me on WhatsApp",
-  );
+  await expect(
+    page.getByLabel("How would you like to get updates?"),
+  ).toHaveValue("Ask me on WhatsApp");
   await screens(page, "care-list");
   await page
     .getByRole("article")
     .getByRole("button", { name: "Find care" })
     .click();
-  await expect(page.getByLabel("Use a saved profile (Optional)")).toHaveValue(
+  await page.getByText("Patient details (optional)", { exact: true }).click();
+  await expect(page.getByLabel("Use a saved profile")).toHaveValue(
     saved.settings.people[0].id,
   );
   await expect(page.getByLabel("Patient’s location")).toHaveValue("");
   await page.getByLabel("Patient’s location").fill("560103");
-  await page.getByText("Continue →").click();
+  await page.getByText("Continue").click();
   await expect(
     page.getByRole("checkbox", { name: "Not sure", exact: true }),
   ).not.toBeChecked();
   await page.getByRole("checkbox", { name: "Not sure", exact: true }).check();
-  await page.getByText("Continue →").click();
+  await page.getByText("Continue").click();
   await expect(
     page.getByLabel("Health card or insurance (Optional)"),
-  ).toHaveValue("Activ One");
+  ).toHaveValue("Aditya Birla Health Insurance – Activ One");
   await expect(
-    page.getByRole("checkbox", { name: "All hospitals", exact: true }),
+    page.getByRole("checkbox", { name: "Private", exact: true }),
   ).toBeChecked();
   let sent: unknown;
   await page.route("**/api/discovery", async (route) => {
     sent = route.request().postDataJSON();
-    const res = await route.fetch();
     return route.fulfill({
       json: {
-        ...(await res.json()),
+        source: "google",
+        location: "Fixture locality",
+        plan: "",
+        found: 1,
+        results: [
+          {
+            id: "fixture-private",
+            name: "Fixture private hospital",
+            address: "Fixture address 560103",
+            area: "Bengaluru",
+            pin: "560103",
+            owner: "Private",
+            scope: "nearby",
+            distanceM: 1000,
+            durationSec: 120,
+          },
+        ],
         receipt: { payload: "fixture", signature: "fixture" },
       },
     });
   });
-  await page.getByLabel("Health card or insurance (Optional)").selectOption("");
+  await chooseCoverage(page, "");
   await page
-    .getByRole("button", { name: "Find hospitals →", exact: true })
+    .getByRole("button", { name: "Find hospitals", exact: true })
     .click();
-  await expect(page.getByLabel("Opening language")).toHaveValue("Hindi");
+  await expect(page).toHaveURL(/request=.*&voice=1/);
   expect(sent).toEqual({
     action: "search",
     location: "560103",
-    preference: "Private first",
+    preference: "Private",
     plan: "",
     directoryOnly: false,
     expanded: true,
@@ -668,6 +694,12 @@ test("members preview a saved case without dialling and a presenter can confirm 
     if (route.request().method() === "GET")
       return route.fulfill({ json: account });
     const payload = route.request().postDataJSON();
+    if (payload.action === "names")
+      return route.fulfill({
+        json: {
+          "0": { name: "Lakeview Medical Centre", address: "Fixture address" },
+        },
+      });
     if (payload.action === "favourite") {
       expect(payload.id).toEqual("0");
       search.items[0].favourite = payload.selected;
@@ -720,7 +752,7 @@ test("members preview a saved case without dialling and a presenter can confirm 
   );
   await page.goto("/search/discover/");
   await page.getByLabel("Opening language").selectOption("Hindi");
-  await page.getByText("Save shortlist", { exact: true }).click();
+  await page.getByText("Review practice case", { exact: true }).click();
   await expect(page.getByRole("table")).toContainText("Lakeview");
   await expect(page.getByRole("table")).toContainText("₹10,000");
   const star = page.getByRole("button", { name: /Favourite Lakeview/ });
@@ -756,13 +788,9 @@ test("members preview a saved case without dialling and a presenter can confirm 
   await page.reload();
   await expect(page.getByRole("table")).toContainText("Lakeview");
   await screens(page, "setu-history");
-  await page.getByRole("button", { name: "Try WhatsApp update" }).click();
-  await expect(dialog.locator(".wa-message p")).toHaveAttribute("lang", "hi");
-  await expect(dialog.getByRole("link")).not.toHaveAttribute(
-    "href",
-    /Lakeview|Activ|10000|demo-recipient/,
-  );
-  await page.keyboard.press("Escape");
+  await expect(
+    page.getByRole("button", { name: "Try WhatsApp update" }),
+  ).toHaveCount(0);
   expect(attempts).toBe(0);
   const call = page.getByRole("button", {
     name: /Call demo phone for Lakeview/,

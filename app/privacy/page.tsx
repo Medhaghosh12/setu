@@ -7,7 +7,7 @@ export default function Privacy() {
         title="Privacy Policy"
         copy="How SETU currently handles your information."
       />
-      <article className="wrap section stack">
+      <article className="wrap section stack policy-content">
         <h2>Health Wallet</h2>
         <p>
           Documents and entered card details are stored in this browser. Anyone
@@ -25,11 +25,11 @@ export default function Privacy() {
         <h2>Your account and enquiries</h2>
         <p>
           Optional patient name and age are saved with the enquiry in your
-          signed-in account and supplied to ElevenLabs as conversation context.
-          The agent is instructed to disclose those details only when the
-          hospital asks. Leaving a field blank does not block search. Guest form
-          details remain in this browser session until you sign in and save. Do
-          not enter policy numbers or identification numbers in the name field.
+          signed-in account. Supplied name and age are included in the voice
+          enquiry context and disclosed only when the confirmed hospital asks.
+          Leaving a field blank does not block search. Guest form details remain
+          in this browser session until you sign in and save. Do not enter
+          policy numbers or identification numbers in the name field.
         </p>
         <p>
           Saved enquiries, care profiles and preferences are associated with

@@ -8,6 +8,7 @@ import {
 } from "../request-options.ts";
 import type { RequestData } from "../demo.ts";
 import { validPatientDetails } from "../patient-details.ts";
+import { coverageKinds } from "../coverage.ts";
 import { plans, type Facility } from "../discovery/types.ts";
 
 // A server-owned, active demo enquiry. Never build this from the webhook body
@@ -28,6 +29,7 @@ export type DemoEnquiry = {
         | "hospitalType"
         | "patientName"
         | "patientAge"
+        | "coverageCategory"
       >
     >;
   language: "English" | "Hindi";
@@ -77,6 +79,11 @@ export function practiceCase(active: Omit<DemoEnquiry, "callSid">) {
   const { facility, request, language } = active;
   if (typeof facility?.name !== "string" || !request) return null;
   if (!validPatientDetails(request)) return null;
+  if (
+    request.coverageCategory !== undefined &&
+    !coverageKinds.includes(request.coverageCategory)
+  )
+    return null;
   const branch = facility.name.trim().normalize("NFC");
   const { context, specialty, bed, coverage } = request;
   if (

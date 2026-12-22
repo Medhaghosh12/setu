@@ -1,7 +1,11 @@
 import type { Context, Config } from "@netlify/functions";
+import type { Listing } from "../../lib/enquiries.ts";
 import { verifyRequestOrigin } from "@netlify/identity";
 import { inspectVoice } from "../../lib/coordination/readiness.mts";
-import { attachBrowser, browserAvailability } from "../../lib/coordination/browser-voice.mts";
+import {
+  attachBrowser,
+  browserAvailability,
+} from "../../lib/coordination/browser-voice.mts";
 import { getCare, setCare, favourite } from "../../lib/coordination/care.mts";
 import {
   currentActor,
@@ -14,6 +18,7 @@ import {
 } from "../../lib/coordination/runtime.mts";
 import {
   grant,
+  addHospital,
   history,
   profile,
   Rejected,
@@ -65,7 +70,7 @@ export default async function enquiries(req: Request, ctx: Context) {
         page,
         params.get("favourites") === "1",
       );
-      await attachBrowser(sql,actor.id,searches);
+      await attachBrowser(sql, actor.id, searches);
       const browser = browserAvailability(env, new URL(req.url).origin);
       const delegated =
         actor.admin && !focus
@@ -104,6 +109,13 @@ export default async function enquiries(req: Request, ctx: Context) {
       });
     if (!uuid(id)) throw new Rejected("invalid");
     if (
+      action === "addHospital" &&
+      exact("id", "facility") &&
+      typeof body.facility === "string" &&
+      /^[\w-]{1,256}$/.test(body.facility)
+    )
+      return reply({ id: await addHospital(sql, actor.id, id, body.facility) });
+    if (
       action === "favourite" &&
       exact("id", "selected") &&
       typeof body.selected === "boolean"
@@ -140,6 +152,24 @@ export default async function enquiries(req: Request, ctx: Context) {
       return reply({ ok: true });
     }
     if (action === "names" && exact("id")) {
+      const [request] = await sql<{
+        source: string;
+        preferences: { _directory?: Record<string, Listing> };
+      }>`select source,preferences from search_requests where owner_id=${actor.id} and id=${id}`;
+      if (request?.source === "directory") {
+        const entries = await sql<{
+          id: string;
+          facility_id: string;
+        }>`select id,facility_id from hospital_enquiries where request_id=${id}`;
+        return reply(
+          Object.fromEntries(
+            entries.map((h) => [
+              h.id,
+              request.preferences._directory?.[h.facility_id] || null,
+            ]),
+          ),
+        );
+      }
       const rows = await sql<{
         id: string;
         facility_id: string;

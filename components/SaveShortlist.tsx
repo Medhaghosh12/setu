@@ -24,16 +24,16 @@ export function SaveShortlist({
   if (!user)
     return (
       <div className="stack border-t border-line pt-5">
-        <h3>Hear SETU enquire</h3>
+        <h3>Try a hospital conversation</h3>
         <p className="hint">
-          Sign in to save these hospitals and answer SETU’s voice questions as a
-          demo receptionist. You can compare listings without signing in.
+          Answer as the receptionist to hear what SETU would ask. No hospital is
+          called.
         </p>
         <Link
           className="btn outline-btn"
           href="/sign-in/?next=%2Fsearch%2Fdiscover%2F"
         >
-          Sign in for voice enquiries
+          Sign in to practise
         </Link>
       </div>
     );
@@ -54,11 +54,11 @@ export function SaveShortlist({
   const { context, specialty, bed, coverage } = draft;
   return (
     <div className="stack border-t border-line pt-5">
-      <h3>Continue with voice enquiries</h3>
+      <h3>Try a hospital conversation</h3>
       <p className="hint">
-        Save the first five listings and the selected care preferences to your
-        account. Your exact location and wallet files stay out of the saved
-        request. Saving won’t make a call.
+        Answer as the receptionist to hear what SETU would ask. No hospital is
+        called. Saving this enquiry adds the patient details to your account;
+        voice practice excludes their name and age.
       </p>
 
       <Field label="Opening language">
@@ -90,6 +90,7 @@ export function SaveShortlist({
                 budget: draft.budget,
                 patientName: draft.patientName?.trim(),
                 patientAge: draft.patientAge,
+                coverageCategory: draft.coverageCategory,
                 context,
                 specialty,
                 bed,
@@ -98,14 +99,16 @@ export function SaveShortlist({
               },
               receipt,
             });
-            location.assign("/enquiries/?request=" + encodeURIComponent(id));
+            location.assign(
+              "/enquiries/?request=" + encodeURIComponent(id) + "&voice=1",
+            );
           } catch (e) {
             warn((e as Error).message);
             pending(false);
           }
         }}
       >
-        {busy ? "Saving…" : "Save shortlist"}
+        {busy ? "Saving…" : "Review practice case"}
       </button>
       {error && (
         <p role="alert" className="error">

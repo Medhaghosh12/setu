@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Dialog } from "./Site";
+import LanguagePicker, { useWebsiteLanguage } from "./LanguagePicker";
 const initial = {
   size: 100,
   contrast: false,
@@ -9,6 +10,7 @@ const initial = {
   links: false,
 };
 export default function Accessibility() {
+  const website = useWebsiteLanguage();
   const [open, show] = useState(false),
     [settings, set] = useState(initial);
   useEffect(() => {
@@ -65,8 +67,14 @@ export default function Accessibility() {
               {label}
             </label>
           ))}
-          <p>Website language: English.</p>
-          <button className="btn outline-btn" onClick={() => set(initial)}>
+          <LanguagePicker label="Website language" />
+          <button
+            className="btn outline-btn"
+            onClick={() => {
+              set(initial);
+              void website.choose("en");
+            }}
+          >
             Reset settings
           </button>
         </Dialog>

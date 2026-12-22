@@ -1,40 +1,45 @@
 .stack {
   display: flex;
   flex-direction: column;
-  gap: 18px;
   min-width: 0;
+  gap: 20px;
 }
 .stack > .btn,
 .form-actions > .btn {
   width: min(360px, 100%);
 }
 .intro {
-  padding-block: clamp(32px, 3.1vw, 65px);
   display: grid;
-  gap: 12px;
+  padding-block: 12px;
+  gap: 8px;
 }
 .intro h1 {
-  font-size: clamp(36px, 3.85vw, 84px);
+  font-size: clamp(30px, 3vw, 40px);
+  line-height: 1.2;
+  font-weight: 700;
 }
 .intro p {
-  font-size: 19px;
   color: var(--color-muted);
+  font-size: 16px;
+  line-height: 24px;
+  max-width: 65ch;
 }
 .workspace {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-  gap: 6vw;
   align-items: start;
-  padding-block: clamp(32px, 3.6vw, 72px);
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 40px;
+  padding-block: 12px 48px;
 }
 .art-panel {
-  border-radius: 16px;
-  padding: clamp(22px, 2.5vw, 60px);
   display: grid;
-  gap: 14px;
+  padding: 24px;
+  gap: 12px;
+  border-radius: 18px;
 }
 .art-panel h2 {
-  font-size: clamp(28px, 2.3vw, 48px);
+  font-size: 22px;
+  line-height: 28px;
 }
 .art-panel p {
   font-size: 16px;
@@ -87,12 +92,12 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 4px;
   border: 1px solid #92859f;
-  border-radius: 10px;
-  padding: 15px 16px;
   background: white;
-  min-height: 80px;
+  min-height: 72px;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 12px;
 }
 .field > span,
 .label {
@@ -104,9 +109,10 @@
   width: 100%;
   min-width: 0;
   font-weight: 500;
-  font-size: 17px;
   color: var(--color-muted);
   outline: none;
+  font-size: 16px;
+  line-height: 24px;
 }
 .field select {
   appearance: none;
@@ -206,13 +212,16 @@
 }
 @media (max-width: 900px) {
   .workspace {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: 40px;
+    padding-block: 20px 48px;
   }
   .art-panel {
     grid-template-columns: 2fr 3fr;
     align-items: end;
-    padding: 20px;
-    gap: 10px;
+    padding: 24px;
+    gap: 12px;
+    border-radius: 18px;
   }
   .art-panel .illustration {
     grid-row: span 2;
@@ -222,22 +231,28 @@
     align-self: start;
   }
   .intro p {
-    font-size: 17px;
+    font-size: 16px;
+    line-height: 24px;
+    max-width: 65ch;
   }
 }
 @media (max-width: 600px) {
   .intro {
-    padding-block: 28px;
+    padding-block: 24px;
+    gap: 8px;
   }
   .intro h1 {
-    font-size: 33px;
+    font-size: clamp(30px, 3vw, 40px);
+    line-height: 1.2;
+    font-weight: 700;
   }
   .workspace {
-    padding-block: 28px;
-    gap: 30px;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: 40px;
+    padding-block: 20px 48px;
   }
   .stack {
-    gap: 14px;
+    gap: 20px;
   }
   .stack > .btn,
   .form-actions > .btn,
@@ -246,7 +261,9 @@
   }
   .field {
     min-height: 72px;
+    gap: 8px;
     padding: 12px 14px;
+    border-radius: 12px;
   }
   .field select,
   .field input {
@@ -254,10 +271,13 @@
   }
   .art-panel {
     grid-template-columns: 1fr;
-    border-radius: 24px;
+    padding: 24px;
+    gap: 12px;
+    border-radius: 18px;
   }
   .art-panel h2 {
-    font-size: 26px;
+    font-size: 22px;
+    line-height: 28px;
   }
   .art-panel .illustration {
     width: min(80%, 300px);
@@ -307,4 +327,125 @@
 }
 .location-picker button {
   width: fit-content;
+}
+
+.care-form {
+  gap: 24px;
+}
+.care-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 8px;
+}
+.care-actions > .btn {
+  margin-inline-start: auto;
+  min-height: 52px;
+}
+.coverage-picker {
+  position: relative;
+  gap: 8px;
+}
+.coverage-field {
+  position: relative;
+}
+.coverage-field .field {
+  padding-inline-end: 80px;
+}
+.coverage-tools {
+  position: absolute;
+  inset-inline-end: 8px;
+  bottom: 12px;
+  display: flex;
+  align-items: center;
+}
+.coverage-tools .icon {
+  min-width: 32px;
+  min-height: 40px;
+}
+.coverage-options {
+  position: absolute;
+  inset-inline: 0;
+  top: 78px;
+  z-index: 10;
+  max-height: min(420px, 55dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--color-cream);
+  border: 1px solid #92859f;
+  border-radius: 12px;
+  padding: 8px;
+  box-shadow: 0 12px 30px #38265c18;
+}
+.coverage-options button {
+  display: block;
+  text-align: start;
+  width: 100%;
+  padding: 12px;
+  min-height: 44px;
+  border-radius: 6px;
+}
+.coverage-options [aria-selected="true"],
+.coverage-options button:hover {
+  background: var(--color-lavender);
+}
+.option-heading {
+  padding: 12px;
+  color: var(--color-muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+.dictate {
+  font-size: 14px;
+  min-height: 40px;
+}
+.dictation-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.dictation-tools > .hint {
+  flex-basis: 100%;
+}
+.care-form details {
+  min-width: 0;
+}
+.care-form .more-choices summary {
+  color: var(--color-purple);
+  min-height: 40px;
+}
+.care-form .patient-details summary {
+  min-height: 40px;
+  font-weight: 600;
+}
+.care-form textarea {
+  min-height: 88px;
+  resize: vertical;
+  font: inherit;
+}
+@media (max-width: 1050px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
+  .workspace .art-panel {
+    order: 2;
+  }
+}
+@media (max-width: 600px) {
+  .care-actions {
+    flex-wrap: wrap;
+  }
+  .care-actions > .btn {
+    width: 100%;
+    order: 2;
+  }
+  .workspace {
+    padding-block: 24px 40px;
+  }
+  .intro {
+    padding-block: 20px;
+  }
 }

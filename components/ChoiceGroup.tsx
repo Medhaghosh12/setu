@@ -1,5 +1,5 @@
 "use client";
-import { Check } from "lucide-react";
+import { useId } from "react";
 export default function ChoiceGroup({
   label,
   options,
@@ -7,6 +7,8 @@ export default function ChoiceGroup({
   onChange,
   multiple = false,
   required = false,
+  hints = {},
+  hideLegend = false,
 }: {
   label: string;
   options: string[];
@@ -14,15 +16,15 @@ export default function ChoiceGroup({
   onChange: (values: string[]) => void;
   multiple?: boolean;
   required?: boolean;
+  hints?: Record<string, string>;
+  hideLegend?: boolean;
 }) {
+  const id = useId();
   return (
     <fieldset className="choice-group">
-      <legend>
-        {label}
-        {required ? " *" : ""}
-      </legend>
+      <legend className={hideLegend ? "sr-only" : undefined}>{label}</legend>
       <div>
-        {options.map((option) => (
+        {options.map((option, index) => (
           <label
             key={option}
             className={
@@ -32,19 +34,37 @@ export default function ChoiceGroup({
             <input
               type={multiple ? "checkbox" : "radio"}
               name={label}
+              aria-describedby={
+                hints[option] ? id + "-hint-" + index : undefined
+              }
               checked={value.includes(option)}
+              onClick={(event) => {
+                if (!multiple && !required && value.includes(option)) {
+                  onChange([]);
+                }
+              }}
               onChange={() =>
                 onChange(
                   multiple
                     ? value.includes(option)
                       ? value.filter((x) => x !== option)
-                      : [...value, option]
-                    : [option],
+                      : option === "Not sure"
+                        ? [option]
+                        : [...value.filter((v) => v !== "Not sure"), option]
+                    : value.includes(option) && !required
+                      ? []
+                      : [option],
                 )
               }
             />
-            <span>{option}</span>
-            {value.includes(option) && <Check size={18} aria-hidden="true" />}
+            <span>
+              {option}
+              {hints[option] && (
+                <small id={id + "-hint-" + index} aria-hidden="true">
+                  {hints[option]}
+                </small>
+              )}
+            </span>
           </label>
         ))}
       </div>

@@ -1,20 +1,21 @@
+import { chooseCoverage } from "./coverage-helper";
 import { test, expect, type Page } from "@playwright/test";
 
 async function start(page: Page, location: string) {
   await page.goto("/emergency/");
   await page.getByLabel("Patient’s location").fill(location);
   await page.getByRole("radio", { name: "Myself", exact: true }).check();
-  await page.getByText("Continue →").click();
+  await page.getByText("Continue").click();
   await page
     .getByRole("checkbox", { name: "Road accident", exact: true })
     .check();
   await page.getByRole("radio", { name: "ICU", exact: true }).check();
-  await page.getByText("Continue →").click();
+  await page.getByText("Continue").click();
   await page
     .getByRole("radio", { name: "Emergency & Trauma", exact: true })
     .check();
   await expect(
-    page.getByRole("button", { name: "Find hospitals →", exact: true }),
+    page.getByRole("button", { name: "Find hospitals", exact: true }),
   ).toBeVisible();
 }
 test("directory search, clinical privacy, branch details, comparison, responsive views and refresh", async ({
@@ -29,10 +30,8 @@ test("directory search, clinical privacy, branch details, comparison, responsive
       sent.push(r.postDataJSON());
   });
   await start(page, "560103");
-  await page
-    .getByLabel("Health card or insurance (Optional)")
-    .selectOption("Activ One");
-  await page.getByText("Find hospitals →").click();
+  await chooseCoverage(page, "Activ One");
+  await page.getByText("Find hospitals").click();
   await expect(page.locator(".facility-row")).toHaveCount(4);
   const payload = sent.find((x) => x.action === "search");
   expect(payload).toEqual({
@@ -59,7 +58,7 @@ test("directory search, clinical privacy, branch details, comparison, responsive
   await page.keyboard.press("Escape");
   await page.getByRole("checkbox").first().check();
   await page.getByRole("checkbox").nth(1).check();
-  await page.getByText("Compare selected hospitals (2) →").click();
+  await page.getByText("Compare 2 hospitals").click();
   await expect(page.getByRole("table")).toContainText("acceptance unknown");
   for (const width of [320, 390, 834, 1440, 1920]) {
     await page.setViewportSize({ width, height: 850 });
@@ -82,13 +81,20 @@ test("remote Kolkata search and unmatched plan preserve real alternatives", asyn
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/caregiver/");
-  await page.getByText("Try Kolkata, West Bengal").click();
-  await page.getByLabel("Health card or insurance (Optional)").selectOption("CGHS");
+  await page
+    .getByLabel("Patient’s location", { exact: true })
+    .fill("Kolkata, West Bengal");
+  await page
+    .getByRole("radio", { name: "Family or friend", exact: true })
+    .check();
+  await chooseCoverage(page, "CGHS");
   await page.getByRole("checkbox", { name: "Not sure", exact: true }).check();
-  await page.getByText("Start request →").click();
+  await page.getByText("Find hospitals").click();
   await expect(page.locator(".facility-row")).toHaveCount(5);
   await expect(page.locator(".coverage-note")).toContainText("No plan match");
-  await expect(page.locator(".location-summary")).toContainText("Kolkata");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(
+    "Kolkata",
+  );
 });
 test("provider failure requires explicit retry or directory search, no invented activity", async ({
   page,
@@ -99,9 +105,9 @@ test("provider failure requires explicit retry or directory search, no invented 
     if (data.directoryOnly) return route.continue();
     return route.fulfill({ status: 503, json: { error: "provider" } });
   });
-  await page.getByLabel("Health card or insurance (Optional)").selectOption("");
+  await chooseCoverage(page, "");
   await page
-    .getByRole("button", { name: "Find hospitals →", exact: true })
+    .getByRole("button", { name: "Find hospitals", exact: true })
     .click();
   await expect(page.locator("main [role=alert]")).toContainText("Google Maps");
   await expect(page.locator(".facility-row,.activity-row")).toHaveCount(0);
@@ -113,11 +119,13 @@ test("unknown location offers correction without a fabricated shortlist", async 
   page,
 }) => {
   await start(page, "zzznosuchplace");
-  await page.getByText("Find hospitals →").click();
+  await page.getByText("Find hospitals").click();
   await expect(
-    page.getByRole("heading", { name: "No matching hospitals found" }),
+    page.getByRole("heading", { name: "No hospitals matched your search." }),
   ).toBeVisible();
   await page.getByText("Edit preferences").click();
+  await page.getByRole("link", { name: "Back", exact: true }).click();
+  await page.getByRole("link", { name: "Back", exact: true }).click();
   await expect(page.getByLabel("Your location")).toHaveValue("zzznosuchplace");
 });
 
@@ -149,9 +157,9 @@ test("Maps response fixture shows only supplied routes and warns about missing e
       },
     }),
   );
-  await page.getByLabel("Health card or insurance (Optional)").selectOption("");
+  await chooseCoverage(page, "");
   await page
-    .getByRole("button", { name: "Find hospitals →", exact: true })
+    .getByRole("button", { name: "Find hospitals", exact: true })
     .click();
   await expect(page.locator(".facility-row")).toHaveCount(2);
   await expect(page.locator(".drive").first()).toHaveText(

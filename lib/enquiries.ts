@@ -15,6 +15,7 @@ export type Preferences = Pick<
       | "budget"
       | "patientName"
       | "patientAge"
+      | "coverageCategory"
     >
   > & { language: "English" | "Hindi" };
 export const fields = {
@@ -45,7 +46,13 @@ export const states = {
   "no-answer": "No answer",
   uncertain: "Status unconfirmed",
 };
-export type Listing = { name: string; phone?: string; maps?: string; attribution?: string[] };
+export type Listing = {
+  name: string;
+  address?: string;
+  phone?: string;
+  maps?: string;
+  attribution?: string[];
+};
 export type BrowserSession = {
   id: string;
   state:
@@ -56,6 +63,7 @@ export type BrowserSession = {
   stale?: boolean;
 };
 export type Item = {
+  facilityId?: string;
   hospitalType?: string | null;
   browser?: BrowserSession;
   id: string;
@@ -67,6 +75,13 @@ export type Item = {
   answers: Answers | null;
 };
 export type Saved = {
+  candidates?: {
+    facility: string;
+    name: string | null;
+    hospitalType: string | null;
+    position: number;
+  }[];
+  candidateExpires?: number;
   id: string;
   created: string;
   preferences: Preferences;

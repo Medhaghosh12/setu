@@ -9,7 +9,7 @@ const errors: Record<string, string> = {
   member: "That member hasn’t opened their account yet.",
   expired: "This shortlist has expired. Run a new search.",
   shortlist: "Sign in and run a fresh search to save this shortlist.",
-  preferences: "Use a listed plan or skip insurance before saving.",
+  preferences: "Check the enquiry details and try again.",
   case: "We couldn’t verify the branch and enquiry details. No call was made.",
   duplicate: "This enquiry already has a call attempt.",
   active: "Another call may still be active. Please wait.",

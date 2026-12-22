@@ -1,4 +1,5 @@
 import { plans } from "./discovery/types.ts";
+import { languages } from "./languages.ts";
 
 export const relations = [
   "Myself",
@@ -32,7 +33,7 @@ export type Person = {
 export type CareSettings = {
   people: Person[];
   updates: (typeof recipients)[number];
-  updateLanguage?: "English" | "Hindi";
+  updateLanguage?: string;
 };
 export type CareRecord = {
   owner: string;
@@ -62,7 +63,7 @@ export function validSettings(value: unknown): value is CareSettings {
       (k) => !["people", "updates", "updateLanguage"].includes(k),
     ) ||
     (settings.updateLanguage !== undefined &&
-      !["English", "Hindi"].includes(settings.updateLanguage)) ||
+      !languages.some((l) => l[1] === settings.updateLanguage)) ||
     !recipients.includes(settings.updates) ||
     !Array.isArray(settings.people) ||
     settings.people.length > maxPeople

@@ -11,6 +11,8 @@ import {
 import { useIdentity } from "@/components/Identity";
 import { Dialog } from "@/components/Site";
 import { Field } from "@/components/Ui";
+import LanguagePicker from "@/components/LanguagePicker";
+import { languages, languageName } from "@/lib/languages";
 import { api } from "@/lib/enquiry-client";
 import { defaults } from "@/lib/demo";
 import { saveDraft, storageError } from "@/lib/session";
@@ -92,6 +94,12 @@ function Editor({ record, email }: { record: CareRecord; email?: string }) {
         language: p.language,
         coverage: p.coverage,
         ownership: p.ownership,
+        hospitalTypes:
+          p.ownership === "Private first"
+            ? ["Private"]
+            : p.ownership === "Government / charitable first"
+              ? ["Government", "Charitable"]
+              : [],
       })
     ) {
       warn(storageError);
@@ -136,10 +144,10 @@ function Editor({ record, email }: { record: CareRecord; email?: string }) {
         {people.length === 0 && (
           <div className="people-empty">
             <UsersRound size={42} aria-hidden="true" />
-            <h3>Who do you care for?</h3>
+            <h3>Save a family member’s details</h3>
             <p>
-              Save their plan, hospital preference and opening language for the
-              next enquiry.
+              Keep their health plan, preferred hospitals and language handy for
+              your next search.
             </p>
             <button
               className="btn"
@@ -202,17 +210,17 @@ function Editor({ record, email }: { record: CareRecord; email?: string }) {
         {!editing && !removing && feedback}
       </section>
       <aside className="people-contact">
-        <div className="eyebrow">Contact preferences</div>
-        <h3>Stay informed</h3>
+        <div className="eyebrow">Enquiry updates</div>
+        <h3>How would you like to get updates?</h3>
         {email && <p>{email}</p>}
-        <Field label="Preferred update method">
+        <Field label="How would you like to get updates?">
           <select
             disabled={busy}
             value={updates}
             onChange={(e) =>
               void commit(
                 { people, updates: e.target.value as CareSettings["updates"] },
-                "Update preference saved.",
+                "Preference saved",
               )
             }
           >
@@ -221,30 +229,32 @@ function Editor({ record, email }: { record: CareRecord; email?: string }) {
             ))}
           </select>
         </Field>
-        <Field label="Preferred language for updates">
-          <select
-            value={saved.settings.updateLanguage || "English"}
-            onChange={(e) =>
-              void commit(
-                {
-                  ...saved.settings,
-                  updateLanguage: e.target.value as "English" | "Hindi",
-                },
-                "Update language saved.",
-              )
+        <div className="stack">
+          <p>Preferred language for updates</p>
+          <LanguagePicker
+            channel="updates"
+            label={saved.settings.updateLanguage || "English"}
+            value={
+              languages.find(
+                (l) => l[1] === saved.settings.updateLanguage,
+              )?.[0] || "en"
             }
-          >
-            <option>English</option>
-            <option>Hindi</option>
-          </select>
-        </Field>
+            onChange={(code) => {
+              if (!busy)
+                void commit(
+                  { ...saved.settings, updateLanguage: languageName(code) },
+                  "Preference saved",
+                );
+            }}
+          />
+        </div>
         <p className="hint">
           This saves a preference only. Automatic WhatsApp and email delivery
           are not connected. Each recipient will need to opt in before automatic
           delivery.
         </p>
         <Link className="text-link" href="/wallet/">
-          View Health Wallet → <ArrowRight size={17} />
+          Open Health Wallet <ArrowRight size={17} />
         </Link>
       </aside>
       {editing && (
@@ -264,13 +274,12 @@ function Editor({ record, email }: { record: CareRecord; email?: string }) {
                     : [...people, person],
                   updates,
                 },
-                "Profile saved.",
+                "Profile saved",
               );
             }}
           >
             <p className="hint">
-              Sample details only. Leave out full names, policy numbers and
-              phone numbers.
+              Use a nickname. Leave out policy numbers and phone numbers.
             </p>
             <Field label="Nickname · optional">
               <input

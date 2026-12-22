@@ -5,14 +5,12 @@ export default function Contact() {
   const [message, set] = useState("");
   return (
     <>
-      <Intro title="Contact Us" copy="Send feedback about SETU." />
+      <Intro title="Contact us" copy="Send feedback about SETU." />
       <form
         className="wrap section stack"
         onSubmit={(e) => {
           e.preventDefault();
-          set(
-            "Contact submission is not connected yet. Your message has not been sent.",
-          );
+          set("The contact form is currently unavailable.");
         }}
       >
         <Field label="Name">
@@ -21,7 +19,7 @@ export default function Contact() {
         <Field label="Email address">
           <input required type="email" autoComplete="email" />
         </Field>
-        <Field label="Nature of enquiry">
+        <Field label="What can we help with?">
           <select required>
             {[
               "Report incorrect hospital information",
@@ -38,11 +36,11 @@ export default function Contact() {
         <Field label="Message">
           <textarea required maxLength={4000} />
         </Field>
-        <p>
-          The operator’s contact destination is awaiting configuration. Do not
-          include medical records or policy numbers.
-        </p>
-        <button className="btn">Submit</button>
+        <p>Leave out medical records and policy numbers.</p>
+        <p className="hint">The contact form is currently unavailable.</p>
+        <button className="btn" disabled>
+          Send message
+        </button>
         {message && <p role="status">{message}</p>}
       </form>
     </>

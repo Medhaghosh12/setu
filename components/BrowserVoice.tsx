@@ -10,15 +10,35 @@ import "./browser-voice.css";
 type Props = {
   enquiry: string;
   name: string;
+  hospitalType?: string | null;
+  phone?: string;
+  address?: string;
+  autoStart?: boolean;
+  onAuthorised?: () => void;
   preferences: Preferences;
   reload: () => Promise<void>;
   next?: () => void;
   finish?: () => void;
 };
-function Session({ enquiry, name, preferences, reload, next, finish }: Props) {
+function Session({
+  enquiry,
+  name,
+  hospitalType,
+  phone,
+  address,
+  autoStart = false,
+  onAuthorised,
+  preferences,
+  reload,
+  next,
+  finish,
+}: Props) {
   const [transcript, setTranscript] = useState<VoiceLine[]>([]);
   const [agentHasReplied, setAgentHasReplied] = useState(false);
-  const agentReplied = useRef(false), failed = useRef(false);
+  const [consent, setConsent] = useState(autoStart);
+  const [questions, showQuestions] = useState(false);
+  const agentReplied = useRef(false),
+    failed = useRef(false);
   const transcriptView = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const view = transcriptView.current;
@@ -49,9 +69,10 @@ function Session({ enquiry, name, preferences, reload, next, finish }: Props) {
       try {
         await reload();
       } catch {
-        if (!failed.current) setError(
-          "The conversation ended. Refresh the comparison to check its results.",
-        );
+        if (!failed.current)
+          setError(
+            "The conversation ended. Refresh the comparison to check its results.",
+          );
       }
     }
   }
@@ -60,7 +81,10 @@ function Session({ enquiry, name, preferences, reload, next, finish }: Props) {
     volume,
     onMessage: (message) => {
       if (!mounted.current) return;
-      if ((message.source === "ai" || message.role === "agent") && message.message?.trim()) {
+      if (
+        (message.source === "ai" || message.role === "agent") &&
+        message.message?.trim()
+      ) {
         agentReplied.current = true;
         setAgentHasReplied(true);
       }
@@ -79,18 +103,29 @@ function Session({ enquiry, name, preferences, reload, next, finish }: Props) {
         return;
       }
       setPhase("connected");
-      void browserRequest("connected", session.current.id).catch(() =>
-        { if (!failed.current) setError("Connected. Status update delayed."); },
-      );
+      void browserRequest("connected", session.current.id).catch(() => {
+        if (!failed.current) setError("Connected. Status update delayed.");
+      });
     },
     onDisconnect: (details) => {
-      const failure = !cancelled.current && voiceFailureMessage(details, agentReplied.current);
-      if (failure) { failed.current = true; setError(failure); setPhase("failed"); }
+      const failure =
+        !cancelled.current &&
+        voiceFailureMessage(details, agentReplied.current);
+      if (failure) {
+        failed.current = true;
+        setError(failure);
+        setPhase("failed");
+      }
       void ended();
     },
     onError: (message) => {
       failed.current = true;
-      setError(voiceFailureMessage({reason:"error", message}, agentReplied.current)!);
+      setError(
+        voiceFailureMessage(
+          { reason: "error", message },
+          agentReplied.current,
+        )!,
+      );
       setPhase("failed");
       conversation.endSession();
       void ended();
@@ -116,8 +151,9 @@ function Session({ enquiry, name, preferences, reload, next, finish }: Props) {
     };
   }, []);
   async function start() {
-    if (busy.current || session.current) return;
+    if (!consent || busy.current || session.current) return;
     cancelled.current = false;
+    onAuthorised?.();
     busy.current = true;
     setPhase("permission");
     setError("");
@@ -151,44 +187,86 @@ function Session({ enquiry, name, preferences, reload, next, finish }: Props) {
       setError(
         (e as Error).name === "NotAllowedError"
           ? "Microphone access was denied. Allow the microphone in your browser, then try again."
-          : session.current ? voiceFailureMessage({reason:"error",message:(e as Error).message}, agentReplied.current)! : (e as Error).message,
+          : session.current
+            ? voiceFailureMessage(
+                { reason: "error", message: (e as Error).message },
+                agentReplied.current,
+              )!
+            : (e as Error).message,
       );
       setPhase(session.current ? "failed" : "ready");
     } finally {
       busy.current = false;
     }
   }
+  useEffect(() => {
+    if (autoStart) void start();
+  }, []);
   const active = phase === "connected";
   return (
     <div className="browser-voice stack">
-      <p className="eyebrow">Browser voice · Practice only</p>
-      <p>
-        You’re playing the admissions desk at <strong>{name}</strong>. SETU’s AI
-        will ask about this saved enquiry. Your voice is sent to ElevenLabs for
-        the conversation and analysis. Use fictional information.
-      </p>
-      <p className="hint">
-        {preferences.patientName || preferences.patientAge !== undefined ? (
-          <>
-            Provided patient details:{" "}
-            {preferences.patientName || "Name not provided"}
-            {preferences.patientAge !== undefined
-              ? " · " + preferences.patientAge + " years"
-              : ""}
-            . Spoken to the receptionist only when asked.
-            <br />
-          </>
-        ) : null}
-        {[
-          preferences.specialty,
-          preferences.bed,
-          preferences.coverage,
-          preferences.language,
-          ...(preferences.support || []),
-        ]
-          .filter(Boolean)
-          .join(" · ")}
-      </p>
+      <div className="call-identity">
+        <span className="call-avatar">
+          <Mic aria-hidden="true" />
+        </span>
+        <div>
+          <h3 translate="no">{name}</h3>
+          {phone && <p translate="no">{phone}</p>}
+          {address && <small translate="no">{address}</small>}
+        </div>
+      </div>
+      <p className="hint">Browser audio · No telephone call is placed</p>
+      {phase === "ready" && (
+        <details>
+          <summary>Enquiry details</summary>
+          <dl className="practice-case">
+            <div>
+              <dt>Reported situation</dt>
+              <dd>
+                {(preferences.emergencies?.length
+                  ? preferences.emergencies
+                  : [preferences.context]
+                )
+                  .filter(Boolean)
+                  .join(", ") || "Not specified"}
+                {preferences.emergencyDetail
+                  ? ": " + preferences.emergencyDetail
+                  : ""}
+              </dd>
+            </div>
+            <div>
+              <dt>Hospital type</dt>
+              <dd>{hospitalType || "Not verified"}</dd>
+            </div>
+            <div>
+              <dt>Bed and support</dt>
+              <dd>
+                {[
+                  preferences.bed,
+                  ...(preferences.support || []),
+                  preferences.support?.includes("Blood availability")
+                    ? preferences.bloodGroup
+                    : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · ") || "Not specified"}
+              </dd>
+            </div>
+            <div>
+              <dt>Deposit preference</dt>
+              <dd>
+                {hospitalType === "Government"
+                  ? "Not asked for government hospitals"
+                  : preferences.budget === "unlimited"
+                    ? "No limit"
+                    : preferences.budget
+                      ? "₹" + Number(preferences.budget).toLocaleString("en-IN")
+                      : "Not specified"}
+              </dd>
+            </div>
+          </dl>
+        </details>
+      )}
       <div
         className={"voice-indicator " + (active ? "active" : "")}
         role="status"
@@ -196,60 +274,63 @@ function Session({ enquiry, name, preferences, reload, next, finish }: Props) {
       >
         <Mic aria-hidden="true" />
         {phase === "ready"
-          ? "Ready when you are"
+          ? "Ready to connect"
           : phase === "permission"
             ? "Allow microphone access"
             : phase === "connecting"
               ? "Connecting…"
               : phase === "failed"
-                ? "Voice session failed — no completed enquiry"
-              : phase === "ended"
-                ? "Conversation ended. Checking practice answers…"
-                : !agentHasReplied
-                  ? "Waiting for the agent…"
-                : conversation.isSpeaking
-                  ? "SETU is speaking"
-                  : muted
-                    ? "Microphone muted"
-                    : "Listening to you"}
+                ? "Connection failed"
+                : phase === "ended"
+                  ? "Conversation ended. Processing responses…"
+                  : !agentHasReplied
+                    ? "Waiting for the agent…"
+                    : conversation.isSpeaking
+                      ? "SETU is speaking"
+                      : muted
+                        ? "Microphone muted"
+                        : "Listening to you"}
       </div>
-      <section
-        className="voice-transcript"
-        aria-labelledby="voice-transcript-title"
-      >
-        <h3 id="voice-transcript-title">Live conversation</h3>
-        <div
-          ref={transcriptView}
-          className="voice-transcript-log"
-          role="log"
-          aria-label="Live conversation transcript"
-          aria-live="polite"
-          aria-relevant="additions text"
+      {phase !== "ready" && (
+        <section
+          className="voice-transcript"
+          aria-labelledby="voice-transcript-title"
         >
-          {transcript.length ? (
-            transcript.map((line) => (
-              <p
-                key={line.id}
-                className={
-                  line.speaker === "SETU" ? "agent-line" : "receptionist-line"
-                }
-              >
-                <strong>{line.speaker}</strong>
-                <span>{line.text}</span>
+          <h3 id="voice-transcript-title">Live conversation</h3>
+          <div
+            ref={transcriptView}
+            translate="no"
+            className="voice-transcript-log"
+            role="log"
+            aria-label="Live conversation transcript"
+            aria-live="polite"
+            aria-relevant="additions text"
+          >
+            {transcript.length ? (
+              transcript.map((line) => (
+                <p
+                  key={line.id}
+                  className={
+                    line.speaker === "SETU" ? "agent-line" : "receptionist-line"
+                  }
+                >
+                  <strong>{line.speaker === "SETU" ? "SETU" : "You"}</strong>
+                  <span>{line.text}</span>
+                </p>
+              ))
+            ) : (
+              <p className="hint">
+                The agent’s questions and your transcribed replies will appear
+                here.
               </p>
-            ))
-          ) : (
-            <p className="hint">
-              The agent’s questions and your transcribed replies will appear
-              here.
-            </p>
-          )}
-        </div>
-        <p className="hint">
-          Transcript stays in this open panel. Structured practice answers are
-          saved after provider analysis. Audio recording is off.
-        </p>
-      </section>
+            )}
+          </div>
+          <p className="hint">
+            Live transcription · Responses are saved after analysis. Audio
+            recording is off.
+          </p>
+        </section>
+      )}
       {(phase === "ended" || phase === "failed") && (
         <div className="voice-controls">
           {!next && finish && (
@@ -259,7 +340,7 @@ function Session({ enquiry, name, preferences, reload, next, finish }: Props) {
           )}
           {next && (
             <button className="btn" onClick={next}>
-              Continue to next hospital →
+              Next hospital →
             </button>
           )}
           <button
@@ -280,8 +361,88 @@ function Session({ enquiry, name, preferences, reload, next, finish }: Props) {
         </p>
       )}
       {phase === "ready" && (
-        <button className="btn voice-connect" onClick={() => void start()}>
-          <Mic size={20} aria-hidden="true" /> Start voice conversation
+        <div className="stack">
+          <button
+            type="button"
+            className="text-link"
+            onClick={() => showQuestions(!questions)}
+            aria-expanded={questions}
+          >
+            View questions
+          </button>
+          {questions && (
+            <ul className="questions">
+              <li>Is this the correct hospital branch?</li>
+              <li>
+                Can your team assess the reported situation:{" "}
+                {(preferences.emergencies || [preferences.context])
+                  .filter(Boolean)
+                  .join(", ") || "emergency care"}
+                ?
+              </li>
+              {preferences.specialty && (
+                <li>Is {preferences.specialty} available now?</li>
+              )}
+              <li>Is {preferences.bed || "a suitable bed"} available now?</li>
+              {preferences.support?.map((item) => (
+                <li key={item}>
+                  Is {item.toLowerCase()} available
+                  {item === "Blood availability" && preferences.bloodGroup
+                    ? " for reported group " + preferences.bloodGroup
+                    : ""}
+                  ?
+                </li>
+              ))}
+              {preferences.coverage && (
+                <li>
+                  Does this branch accept {preferences.coverage} for cashless
+                  treatment?
+                </li>
+              )}
+              <li>
+                For a non-government hospital, what deposit and estimated costs
+                apply?
+              </li>
+              <li>Which desk and documents are needed?</li>
+            </ul>
+          )}
+          <label className="choice-card">
+            <input
+              type="checkbox"
+              checked={consent}
+              onChange={(e) => setConsent(e.target.checked)}
+            />
+            <span>
+              Allow microphone audio to be processed by ElevenLabs and save the
+              responses for these hospital enquiries.
+            </span>
+          </label>
+          <button
+            className="btn voice-connect"
+            disabled={!consent}
+            onClick={() => void start()}
+          >
+            <Mic size={20} aria-hidden="true" /> Start conversation
+          </button>
+        </div>
+      )}
+      {(phase === "failed" || phase === "ended") && (
+        <button
+          type="button"
+          className="btn outline-btn"
+          onClick={() => {
+            session.current = null;
+            endOnce.current = false;
+            agentReplied.current = false;
+            failed.current = false;
+            cancelled.current = false;
+            setAgentHasReplied(false);
+            setTranscript([]);
+            setError("");
+            setPhase("ready");
+          }}
+        >
+          Try again
         </button>
       )}
       {phase !== "ready" && phase !== "ended" && phase !== "failed" && (

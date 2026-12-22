@@ -192,3 +192,64 @@
     padding-bottom: 44px;
   }
 }
+.discovery-layout {
+  gap: 32px;
+  padding-block: 28px 48px;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 8fr);
+}
+.location-summary {
+  gap: 16px;
+  font-size: 14px;
+}
+.location-summary h2 {
+  font-size: 22px;
+  line-height: 28px;
+}
+.location-summary .totals {
+  padding: 12px;
+  background: var(--color-lavender);
+}
+.facility-row {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding-block: 24px;
+}
+.facility-row .ordinal {
+  display: none;
+}
+.facility-data h2 {
+  font-size: 22px;
+  line-height: 28px;
+}
+.facility-data .eyebrow {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 13px;
+  font-weight: 500;
+}
+.facility-data {
+  gap: 8px;
+}
+.row-actions {
+  gap: 12px 20px;
+}
+.hospital-list > .stack {
+  margin-top: 32px;
+  padding-top: 24px;
+  border-top: 1px solid var(--color-line);
+}
+@media (max-width: 850px) {
+  .discovery-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+  .location-summary {
+    font-size: 14px;
+  }
+  .location-summary .coverage-note {
+    display: none;
+  }
+  .discover .intro h1 {
+    font-size: 30px;
+  }
+}

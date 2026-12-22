@@ -43,6 +43,12 @@ test("voice shortlist signs only the two nearest branches, even when travel time
     ),
     ["0", "1"],
   );
+  assert.deepEqual(
+    JSON.parse(receipt.payload).candidates.map(
+      (row: { facility: string }) => row.facility,
+    ),
+    ["2", "3"],
+  );
 });
 test("category consent filters eighteen branches before counting or expanding results", async () => {
   const places = Array.from({ length: 18 }, (_, i) => ({

@@ -34,12 +34,41 @@ export async function profile(sql: SQL, id: string) {
 function sign(payload: string, key: string) {
   return createHmac("sha256", key).update(payload).digest("base64url");
 }
-// Only sign server-discovered listings. No patient coordinates, phones or Google names.
+// Sign server-discovered IDs. Directory contact metadata is public branch data;
+// Google names and patient location stay out of the receipt.
 export function issue(result: Discovery, key: string, limit = 5): Receipt {
+  const listing = (r: Discovery["results"][number], index: number) => ({
+    facility: r.id,
+    position: index + 1,
+    hospitalType: [
+      "Government",
+      "Charitable",
+      "Private",
+      "Nursing homes",
+    ].includes(r.owner)
+      ? r.owner
+      : null,
+    name: result.source === "directory" ? r.name : null,
+    ...(limit === 2 && result.source === "directory"
+      ? {
+          address: r.address,
+          phone:
+            r.phone && /^[+\d\s()-]{6,30}$/.test(r.phone) ? r.phone : undefined,
+          maps: r.maps,
+        }
+      : {}),
+  });
   const payload = JSON.stringify({
     id: randomUUID(),
     expires: Date.now() + 1800000,
     source: result.source,
+    ...(limit === 2
+      ? {
+          candidates: result.results
+            .slice(2, 5)
+            .map((r, i) => listing(r, i + 2)),
+        }
+      : {}),
     listings: result.results.slice(0, limit === 2 ? 2 : 5).map((r) => ({
       facility: r.id,
       hospitalType: [
@@ -51,6 +80,16 @@ export function issue(result: Discovery, key: string, limit = 5): Receipt {
         ? r.owner
         : null,
       name: result.source === "directory" ? r.name : null,
+      ...(limit === 2 && result.source === "directory"
+        ? {
+            address: r.address,
+            phone:
+              r.phone && /^[+\d\s()-]{6,30}$/.test(r.phone)
+                ? r.phone
+                : undefined,
+            maps: r.maps,
+          }
+        : {}),
     })),
   });
   return { payload, signature: sign(payload, key) };
@@ -68,7 +107,13 @@ export async function save(
     !matches(receipt.signature, sign(receipt.payload, signing_key))
   )
     throw new Rejected("shortlist", 403);
-  const { id, expires, source, listings } = JSON.parse(receipt.payload);
+  const {
+    id,
+    expires,
+    source,
+    listings,
+    candidates = [],
+  } = JSON.parse(receipt.payload);
   if (
     !uuid(id) ||
     expires <= Date.now() ||
@@ -77,6 +122,8 @@ export async function save(
     listings.length > 5
   )
     throw new Rejected("expired", 409);
+  if (!Array.isArray(candidates) || candidates.length > 3)
+    throw new Rejected("shortlist", 403);
   if (
     !details ||
     Object.keys(details).some(
@@ -95,6 +142,7 @@ export async function save(
           "budget",
           "patientName",
           "patientAge",
+          "coverageCategory",
         ].includes(k),
     ) ||
     !practiceCase({
@@ -104,16 +152,71 @@ export async function save(
     })
   )
     throw new Rejected("preferences");
+  const stored = {
+    ...details,
+    _candidates: candidates,
+    _candidateExpires: expires,
+    ...(source === "directory"
+      ? {
+          _directory: Object.fromEntries(
+            [...listings, ...candidates].map((row) => [
+              row.facility,
+              {
+                name: row.name,
+                address: row.address,
+                phone: row.phone,
+                maps: row.maps,
+              },
+            ]),
+          ),
+        }
+      : {}),
+  };
   // Atomic save. Replaying the same search never creates another set of call slots.
   await sql`with saved as (
     insert into search_requests (id,owner_id,source,preferences)
-    values(${id},${owner},${source},${JSON.stringify(details)}::jsonb)
+    values(${id},${owner},${source},${JSON.stringify(stored)}::jsonb)
     on conflict do nothing returning id
   )
   insert into hospital_enquiries(request_id,position,facility_id,directory_name,hospital_type)
   select saved.id,ordinality,entry->>'facility',entry->>'name',entry->>'hospitalType'
   from saved,jsonb_array_elements(${JSON.stringify(listings)}::jsonb) with ordinality as l(entry,ordinality)`;
   return id;
+}
+export async function addHospital(
+  sql: SQL,
+  owner: string,
+  requestId: string,
+  facility: string,
+) {
+  const [request] = await sql<{
+    preferences: {
+      _candidates?: NonNullable<Saved["candidates"]>;
+      _candidateExpires?: number;
+    };
+  }>`select preferences from search_requests where id=${requestId} and owner_id=${owner}`;
+  if (!request) throw new Rejected("forbidden", 403);
+  const pool = request.preferences._candidates;
+  if (
+    !Array.isArray(pool) ||
+    !Number.isFinite(Number(request.preferences._candidateExpires)) ||
+    Number(request.preferences._candidateExpires) <= Date.now()
+  )
+    throw new Rejected("expired", 409);
+  const candidate = pool.find((row) => row.facility === facility);
+  if (
+    !candidate ||
+    !Number.isInteger(candidate.position) ||
+    candidate.position < 3 ||
+    candidate.position > 5
+  )
+    throw new Rejected("shortlist", 403);
+  await sql`insert into hospital_enquiries(request_id,position,facility_id,directory_name,hospital_type)
+    values(${requestId},${candidate.position},${facility},${candidate.name},${candidate.hospitalType}) on conflict do nothing`;
+  const [row] = await sql<{
+    id: string;
+  }>`select id from hospital_enquiries where request_id=${requestId} and facility_id=${facility}`;
+  return row.id;
 }
 export async function history(
   sql: SQL,
@@ -127,9 +230,10 @@ export async function history(
       and (not ${starred} or exists(select 1 from hospital_enquiries fav where fav.request_id=search_requests.id and fav.favourite))
       order by created_at desc,id desc limit 16 offset ${page * 15}
     )
-    select r.id,r.created_at as created,r.preferences,r.source,
+    select r.id,r.created_at as created,r.preferences - '_candidates' - '_candidateExpires' - '_directory' as preferences,r.source,
+      r.preferences->'_candidates' as candidates,r.preferences->'_candidateExpires' as "candidateExpires",
       jsonb_agg(jsonb_build_object(
-        'id',h.id,'position',h.position,'name',h.directory_name,'favourite',h.favourite,'hospitalType',h.hospital_type,
+        'id',h.id,'facilityId',h.facility_id,'position',h.position,'name',h.directory_name,'favourite',h.favourite,'hospitalType',h.hospital_type,
         'state',case when c.state in ('reserved','submitted','connected') and c.started_at<now()-interval '10 minutes'
                     then 'uncertain' else coalesce(c.state,'unsent') end,
         'updated',c.updated_at,

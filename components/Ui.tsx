@@ -12,9 +12,16 @@ export function Intro({
   return (
     <div className="lavender">
       <section className="wrap intro">
-        {tag && <div className="eyebrow">{tag}</div>}
+        {tag && (
+          <div
+            className="eyebrow"
+            aria-current={tag.startsWith("Step ") ? "step" : undefined}
+          >
+            {tag}
+          </div>
+        )}
         <h1>{title}</h1>
-        <p>{copy}</p>
+        {copy && <p>{copy}</p>}
       </section>
     </div>
   );

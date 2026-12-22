@@ -6,7 +6,7 @@ export default function Terms() {
         title="Terms of Use"
         copy="Current service scope and limitations."
       />
-      <article className="wrap section stack">
+      <article className="wrap section stack policy-content">
         <p>
           SETU helps locate hospitals and organise information. For a
           life-threatening emergency, call 112 immediately.

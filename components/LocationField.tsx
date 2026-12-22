@@ -55,7 +55,7 @@ export default function LocationField({
           value={value}
           maxLength={150}
           list="places"
-          placeholder="Enter area, city or PIN code"
+          placeholder="Enter an area, city or 6-digit PIN code"
           onChange={(e) => {
             const text = e.target.value;
             change(text);

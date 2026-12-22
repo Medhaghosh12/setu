@@ -98,46 +98,27 @@ test("zero, unlimited and skipped deposit stay distinct; government branches ski
   assert.ok(zero.questions.some((x) => x.field === "cost"));
 });
 
-test("FAQ patch preserves every unrelated question and answer, changes two and removes only the named entry", async () => {
-  const baseline = JSON.parse(
+test("revision 07 preserves all seven FAQ topics in their approved order", async () => {
+  const expected = JSON.parse(
     await readFile(
-      new URL("../docs/ux-faq-baseline.json", import.meta.url),
+      new URL("../docs/ui-revision-07-faq.json", import.meta.url),
       "utf8",
     ),
-  ) as string[][];
+  );
   const source = await readFile(
     new URL("../app/page.tsx", import.meta.url),
     "utf8",
   );
-  const changed = [
-    "Can I use my Swasthya Sathi card or private insurance?",
-    "Do I have to download an app or create an account?",
-  ];
-  const removed = "Where can I use SETU?";
   const section = source
     .split("const questions = [")[1]
     .split("export default function")[0];
+  assert.equal(expected.length, 7);
+  assert.equal((section.match(/^\s*\[/gm) || []).length, 7);
   let previous = -1;
-  for (const [question, answer] of baseline) {
-    if (changed.includes(question) || question === removed) {
-      assert.ok(!section.includes(JSON.stringify(question)));
-      continue;
-    }
+  for (const [question, answer] of expected) {
     const position = section.indexOf(JSON.stringify(question));
-    assert.ok(position > previous, "Original FAQ order retained: " + question);
-    assert.ok(
-      section.includes(JSON.stringify(answer)),
-      "Original answer retained: " + question,
-    );
+    assert.ok(position > previous);
+    assert.ok(section.includes(JSON.stringify(answer)));
     previous = position;
   }
-  assert.equal((section.match(/^\s*\[/gm) || []).length, baseline.length - 1);
-  assert.ok(
-    section.includes(
-      "Can I use my government health card or private insurance?",
-    ),
-  );
-  assert.ok(
-    section.includes("Do I need to download an app or create an account?"),
-  );
 });

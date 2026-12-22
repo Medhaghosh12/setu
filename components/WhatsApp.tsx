@@ -6,27 +6,32 @@ export default function WhatsApp() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button className="btn outline-btn" onClick={() => setOpen(true)}>
-        <WhatsAppIcon /> Use WhatsApp
+      <button
+        className="text-link whatsapp-share"
+        onClick={() => setOpen(true)}
+      >
+        <WhatsAppIcon /> Share SETU on WhatsApp
       </button>
       {open && (
         <Dialog title="Share SETU" close={() => setOpen(false)}>
-          <p>
-            WhatsApp enquiries aren’t connected in this demo. You can share the
-            homepage link with a caregiver. No search details will be included.
-          </p>
+          <p>Only the SETU homepage link will be shared.</p>
           <a
             className="btn"
             href={
               "https://wa.me/?text=" +
-              encodeURIComponent("Explore the SETU demo " + location.origin)
+              encodeURIComponent(
+                "Find care with SETU: " + location.origin + "/",
+              )
             }
             target="_blank"
             rel="noopener noreferrer"
             onClick={() => setOpen(false)}
           >
-            Share via WhatsApp
+            Open WhatsApp
           </a>
+          <button className="text-link" onClick={() => setOpen(false)}>
+            Cancel
+          </button>
         </Dialog>
       )}
     </>

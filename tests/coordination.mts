@@ -17,6 +17,7 @@ import {
   history,
   profile,
   reserve,
+  addHospital,
 } from "../lib/coordination/store.mts";
 import {
   dispatch,
@@ -328,6 +329,29 @@ test("Real migration, isolation, reservations and webhook lifecycle with a fake 
   const other = { id: randomUUID(), admin: true };
   const { signing_key, can_call } = await profile(sql, owner.id);
   assert.equal(can_call, false);
+  const expandable = await save(
+    sql,
+    owner.id,
+    issue(discovery, signing_key, 2),
+    preferences,
+  );
+  const cached = (await history(sql, owner.id, expandable))[0];
+  assert.equal(cached.items.length, 2);
+  assert.equal(cached.candidates?.length, 3);
+  assert.equal("_candidates" in cached.preferences, false);
+  await assert.rejects(
+    addHospital(sql, other.id, expandable, "2"),
+    /forbidden/,
+  );
+  await assert.rejects(
+    addHospital(sql, owner.id, expandable, "forged-place"),
+    /shortlist/,
+  );
+  const added = await addHospital(sql, owner.id, expandable, "2");
+  assert.equal(await addHospital(sql, owner.id, expandable, "2"), added);
+  assert.equal((await history(sql, owner.id, expandable))[0].items.length, 3);
+  await sql`update search_requests set preferences=jsonb_set(preferences,'{_candidateExpires}','0'::jsonb) where id=${expandable}`;
+  await assert.rejects(addHospital(sql, owner.id, expandable, "3"), /expired/);
   const receipt = issue(discovery, signing_key);
   assert.doesNotMatch(receipt.payload, /omit patient|never dial|private/);
   assert.doesNotMatch(
