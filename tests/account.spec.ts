@@ -383,7 +383,8 @@ test("profiles, preferences and private prefill across reloads", async ({
     .getByLabel("Password", { exact: true })
     .fill("fictional-passphrase");
   await button("Sign in with email").click();
-  await page.getByText("Profiles & preferences", { exact: true }).click();
+  await page.getByLabel("Account menu", { exact: true }).click();
+  await page.locator(".profile-popover").getByRole("link", { name: "Profile & preferences", exact: true }).click();
   await button("Add profile").click();
   await page.getByLabel("Nickname").fill("Papa");
   for (const [field, value] of [
@@ -605,7 +606,7 @@ test("WhatsApp demo keeps manual drafts separate from local opt-in and delivery 
   expect(unexpectedRequests).toEqual([]);
 });
 
-test("only an administrator sees the read-only provider check", async ({
+test("account controls live in the header and provider administration is hidden", async ({
   page,
 }) => {
   let checks = 0;
@@ -641,15 +642,26 @@ test("only an administrator sees the read-only provider check", async ({
     .getByLabel("Password", { exact: true })
     .fill("fictional-passphrase");
   await page.getByRole("button", { name: "Sign in with email" }).click();
-  await page.getByText("Account & permissions").click();
-  await expect(page.getByText("Administrator", { exact: true })).toBeVisible();
-  await expect(
-    page.getByText(/Browser demos use your microphone and speakers/),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Check setup" }).click();
-  await expect(page.getByText("Exotel returned no ExoPhones.")).toBeVisible();
-  await screens(page, "setu-setup");
-  expect(checks).toBe(1);
+  await expect(page.getByText("Account & permissions")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Check setup" })).toHaveCount(0);
+  await expect(page.locator("aside").getByRole("button", { name: "Sign out" })).toHaveCount(0);
+  const trigger = page.getByLabel("Account menu", { exact: true });
+  await trigger.click();
+  await expect(page.locator("header").getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+  await expect(page.locator(".profile-popover").getByRole("link", { name: "Profile & preferences" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+  await expect(page.locator(".profile-popover")).toBeHidden();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await trigger.click();
+  await expect(page.locator(".profile-popover")).toBeVisible();
+  await page.screenshot({path:".tools/header-account-mobile.png"});
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  expect(checks).toBe(0);
+  await page.route("**/.netlify/identity/logout", (route) => route.fulfill({status:204}));
+  await page.locator("header").getByRole("button", {name:"Sign out", exact:true}).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator(".account").getByRole("link", {name:"Sign in",exact:true})).toBeVisible();
 });
 
 test("members preview a saved case without dialling and a presenter can confirm or cancel", async ({
@@ -758,14 +770,14 @@ test("members preview a saved case without dialling and a presenter can confirm 
   const star = page.getByRole("button", { name: /Favourite Lakeview/ });
   await star.click();
   await expect(star).toHaveAttribute("aria-pressed", "true");
+  await page.locator(".previous-enquiries > summary").click();
   await page.getByRole("button", { name: "Favourites", exact: true }).click();
   await expect(star).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", { name: "All saved", exact: true }).click();
+  await page.getByRole("button", { name: "All enquiries", exact: true }).click();
   await star.click();
   await expect(star).toHaveAttribute("aria-pressed", "false");
   await page.reload();
-  await page.getByText("Account & permissions").click();
-  await expect(page.getByText("Demo presenter", { exact: true })).toBeVisible();
+  await expect(page.getByText("Account & permissions")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Check setup" })).toHaveCount(
     0,
   );

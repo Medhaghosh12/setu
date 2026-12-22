@@ -927,3 +927,76 @@ dialog:has(.ask-panel) {
     border-radius: 18px 18px 0 0;
   }
 }
+.profile-dropdown {
+  position: relative;
+}
+.profile-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 48px;
+  padding: 10px 18px;
+  border: 1px solid var(--color-purple);
+  border-radius: 999px;
+  color: var(--color-purple);
+  cursor: pointer;
+  list-style: none;
+}
+.profile-trigger::-webkit-details-marker { display: none; }
+.profile-trigger:hover,
+.profile-dropdown[open] .profile-trigger { background: var(--color-lavender); }
+.profile-popover {
+  position: absolute;
+  z-index: 60;
+  right: 0;
+  top: calc(100% + 10px);
+  width: min(280px, calc(100vw - 28px));
+  display: grid;
+  gap: 4px;
+  padding: 10px;
+  background: var(--color-cream);
+  border: 1px solid var(--color-line);
+  border-radius: 16px;
+  box-shadow: 0 8px 24px #38265c14;
+}
+.profile-email {
+  padding: 8px 10px 12px;
+  border-bottom: 1px solid var(--color-line);
+  font-size: 13px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.profile-popover > a,
+.account .profile-popover > button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 44px;
+  height: auto;
+  padding: 10px;
+  text-align: left;
+  color: var(--color-purple);
+  border-radius: 8px;
+  font-size: 14px;
+}
+.profile-popover > a:hover,
+.profile-popover > button:hover { background: var(--color-lavender); }
+@media (max-width: 600px) {
+  .profile-trigger { min-height: 44px; padding: 10px; gap: 4px; }
+  .profile-trigger > span { display: none; }
+}
+.account .profile-trigger {
+  width: 48px;
+  height: 48px;
+  min-height: 48px;
+  padding: 0;
+}
+@media (max-width: 600px) {
+  .account .profile-trigger {
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+  }
+}

@@ -56,9 +56,9 @@ test.describe("small phone", () => {
     for (const [i, title] of [
       "Where is care needed?",
       "Find nearby hospitals",
-      "What to ask the hospital",
+      "Enquire about care",
       "Compare hospitals",
-      "Share SETU on WhatsApp",
+      "Share comparison on WhatsApp",
     ].entries()) {
       await nodes.nth(i).tap();
       await expect(panel.getByRole("heading")).toHaveText(title);
@@ -83,7 +83,7 @@ test("hover highlights the matching paths and replay closes the step", async ({
   await expect(page.locator(".routes path.highlighted")).toHaveCount(3);
   await expect(page.locator(".network-note")).toBeHidden();
   await match.click();
-  await expect(page.locator(".network-note")).toContainText("travel times");
+  await expect(page.locator(".network-note")).toContainText("estimated travel time");
   await page.getByRole("button", { name: /Replay tour/ }).click();
   await expect(page.locator(".network-note")).toBeHidden();
   await expect(page.locator(".travellers")).toBeVisible();

@@ -4,33 +4,41 @@ import WhatsAppIcon from "./WhatsAppIcon";
 import { Dialog } from "./Site";
 export default function WhatsApp() {
   const [open, setOpen] = useState(false);
+  const configured = process.env.NEXT_PUBLIC_SETU_WHATSAPP_URL || "";
+  const chatUrl = /^https:\/\/wa\.me\/\d{7,15}(?:\?.*)?$/.test(configured)
+    ? configured
+    : undefined;
   return (
     <>
-      <button
-        className="text-link whatsapp-share"
-        onClick={() => setOpen(true)}
-      >
-        <WhatsAppIcon /> Share SETU on WhatsApp
-      </button>
+      {chatUrl ? (
+        <a
+          className="text-link whatsapp-share"
+          href={chatUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Chat on WhatsApp"
+          title="Chat on WhatsApp"
+        >
+          <WhatsAppIcon /> Chat on WhatsApp
+        </a>
+      ) : (
+        <button
+          className="text-link whatsapp-share"
+          onClick={() => setOpen(true)}
+          aria-label="Chat on WhatsApp"
+          title="Chat on WhatsApp"
+        >
+          <WhatsAppIcon /> Chat on WhatsApp
+        </button>
+      )}
       {open && (
-        <Dialog title="Share SETU" close={() => setOpen(false)}>
-          <p>Only the SETU homepage link will be shared.</p>
-          <a
-            className="btn"
-            href={
-              "https://wa.me/?text=" +
-              encodeURIComponent(
-                "Find care with SETU: " + location.origin + "/",
-              )
-            }
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={() => setOpen(false)}
-          >
-            Open WhatsApp
-          </a>
+        <Dialog title="Chat on WhatsApp" close={() => setOpen(false)}>
+          <p>
+            SETU’s WhatsApp chat is not connected yet. You can search for care
+            here using Find emergency care.
+          </p>
           <button className="text-link" onClick={() => setOpen(false)}>
-            Cancel
+            Close
           </button>
         </Dialog>
       )}

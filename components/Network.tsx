@@ -3,8 +3,9 @@
 import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { motion, useInView } from "motion/react";
 import {
-  Hospital,
   MousePointerClick,
+  MapPin,
+  ListChecks,
   PhoneCall,
   RotateCcw,
   X,
@@ -33,17 +34,17 @@ const connections = [
 const stops = [
   {
     title: "Where is care needed?",
-    detail: "Enter the patient’s area or PIN code and tell us what happened.",
+    detail: "Enter the patient’s area, city or PIN code and choose the care needed.",
     x: 105,
     y: 139,
     radius: 30,
     at: 0.52,
     lines: [0, 1],
-    icon: <PhoneCall x={-14} y={-14} size={28} strokeWidth={1.9} />,
+    icon: <MapPin x={-14} y={-14} size={28} strokeWidth={1.9} />,
   },
   {
     title: "Find nearby hospitals",
-    detail: "Compare estimated travel times to hospitals near the patient.",
+    detail: "Discover real hospitals near the patient, ordered by estimated travel time.",
     x: 344,
     y: 107,
     radius: 51,
@@ -70,29 +71,29 @@ const stops = [
     ),
   },
   {
-    title: "What to ask the hospital",
+    title: "Enquire about care",
     detail:
-      "Ask if a bed and a doctor are available and whether the hospital accepts your health card.",
+      "Let AI ask about beds, doctors, support, health card or insurance acceptance and costs, based on your selected preferences.",
     x: 616,
     y: 157,
     radius: 37,
     at: 1.88,
     lines: [3, 4],
-    icon: <Hospital x={-20.5} y={-20.5} size={41} strokeWidth={1.8} />,
+    icon: <PhoneCall x={-18} y={-18} size={36} strokeWidth={1.8} />,
   },
   {
     title: "Compare hospitals",
-    detail: "See travel times and hospital details side by side.",
+    detail: "Compare enquiry responses side by side and see which hospital matches more of your requested preferences. Unclear answers stay unconfirmed.",
     x: 688,
     y: 76,
     radius: 23,
     at: 2.32,
     lines: [4],
-    icon: <Hospital x={-12} y={-12} size={24} strokeWidth={1.9} />,
+    icon: <ListChecks x={-12} y={-12} size={24} strokeWidth={1.9} />,
   },
   {
-    title: "Share SETU on WhatsApp",
-    detail: "Share the SETU homepage with a friend or family member.",
+    title: "Share comparison on WhatsApp",
+    detail: "Review a summary of the hospital responses, contact details and map links, then choose a recipient and send it in WhatsApp.",
     x: 492,
     y: 65,
     radius: 30,

@@ -448,7 +448,7 @@
   padding-bottom: 0;
 }
 .services {
-  padding-bottom: 0;
+  padding-bottom: var(--section);
 }
 .service-grid {
   display: grid;
@@ -1149,4 +1149,208 @@
   .service-grid article .btn {
     order: 3;
   }
+}
+/* Targeted hero and process-strip refinement: preserve the shared .wrap grid. */
+@media (min-width: 981px) {
+  .hero {
+    grid-template-columns: minmax(0, 0.35fr) minmax(0, 0.65fr);
+    gap: 24px;
+  }
+  .hero > .network {
+    width: 100%;
+    margin: 0;
+  }
+}
+.hero-actions {
+  align-items: center;
+}
+.hero .whatsapp-share {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding-block: 8px;
+  text-align: left;
+}
+#how .steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: center;
+  gap: 24px;
+  min-height: 96px;
+  padding-block: 20px;
+  font-size: 18px;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+#how .steps li {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+#how .steps li > svg {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+}
+#how .steps small {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 11px;
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+}
+#how .steps i {
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding-left: 12px;
+  opacity: 0.7;
+}
+#how .steps i::before {
+  display: none;
+}
+#how .steps i svg {
+  width: 18px;
+  height: 18px;
+}
+@media (min-width: 801px) and (max-width: 980px) {
+  .hero > .network {
+    width: 100%;
+    margin: 0;
+  }
+}
+@media (max-width: 980px) {
+  #how .steps {
+    font-size: 16px;
+    gap: 20px;
+  }
+  #how .steps li {
+    gap: 10px;
+  }
+  #how .steps i {
+    display: none;
+  }
+}
+@media (max-width: 800px) {
+  .hero-actions {
+    max-width: none;
+    flex-direction: row;
+    align-items: center;
+  }
+  .hero > .network {
+    width: min(100%, 760px);
+    margin: 0 auto;
+  }
+  .hero .network-replay {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+@media (max-width: 480px) {
+  #how .steps {
+    align-items: start;
+    gap: 16px;
+    padding-block: 18px;
+    font-size: 14px;
+  }
+  #how .steps li {
+    display: grid;
+    align-content: start;
+    gap: 8px;
+  }
+  #how .steps li > svg {
+    width: 22px;
+    height: 22px;
+  }
+  #how .steps small {
+    margin-bottom: 4px;
+  }
+}
+/* Keep the homepage actions aligned and give each support element room. */
+.hero .hero-actions .whatsapp-share {
+  min-height: 52px;
+  padding: 12px 16px;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 999px;
+  background: #25d366;
+  color: #063c23;
+  line-height: 20px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.hero .hero-actions .whatsapp-share:hover {
+  background: #1fc45d;
+  text-decoration: none;
+}
+.hero .hero-actions .whatsapp-share:focus-visible {
+  outline: 3px solid #075e54;
+  outline-offset: 4px;
+}
+.hero .hero-actions .whatsapp-share svg {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+}
+.faq .faq-intro {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.faq-intro > .eyebrow {
+  margin: 0 0 12px;
+}
+.faq .faq-intro > h2 {
+  margin: 0 0 16px;
+}
+.faq-intro > p:not(.eyebrow) {
+  margin: 0;
+  max-width: 38ch;
+}
+.faq-intro > .btn {
+  margin-top: 24px;
+  min-height: 52px;
+  gap: 10px;
+  line-height: 24px;
+}
+.faq-intro > .assistance-art {
+  margin-top: 40px;
+  margin-bottom: 8px;
+}
+.hero .hero-actions .whatsapp-share {
+  width: 52px;
+  min-width: 52px;
+  height: 52px;
+  padding: 0;
+  flex-shrink: 0;
+}
+.hero .hero-actions .whatsapp-share svg {
+  width: 26px;
+  height: 26px;
+  flex-basis: 26px;
+}
+/* A quieter WhatsApp action complements the primary emergency CTA. */
+.hero .hero-actions .whatsapp-share {
+  width: auto;
+  min-width: 0;
+  min-height: 52px;
+  height: auto;
+  padding: 12px 16px;
+  background: transparent;
+  border: 1px solid #b6a3d3;
+  color: var(--color-purple);
+}
+.hero .hero-actions .whatsapp-share svg {
+  width: 21px;
+  height: 21px;
+  flex-basis: 21px;
+  color: #075e54;
+}
+.hero .hero-actions .whatsapp-share:hover {
+  background: #fffdf866;
+  border-color: var(--color-purple);
+}
+.hero .hero-actions .whatsapp-share:focus-visible {
+  outline-color: var(--color-purple);
 }

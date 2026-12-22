@@ -10,12 +10,12 @@ import {
   browserStates,
   browserStatusMessages,
 } from "@/lib/browser-voice";
-import { Star, UsersRound, AudioLines, Plus } from "lucide-react";
+import { Star, AudioLines, Plus } from "lucide-react";
 import { Intro, Field } from "@/components/Ui";
 import { Dialog } from "@/components/Site";
 
 import WhatsAppIcon from "@/components/WhatsAppIcon";
-import { useIdentity, signOut } from "@/components/Identity";
+import { useIdentity } from "@/components/Identity";
 import { api } from "@/lib/enquiry-client";
 import { practiceCase } from "@/lib/voice/exotel.mts";
 import {
@@ -25,7 +25,6 @@ import {
   type Saved,
   type Listing,
   type Item,
-  type VoiceCheck,
 } from "@/lib/enquiries";
 import "./enquiries.css";
 const BrowserVoice = dynamic(() => import("@/components/BrowserVoice"), {
@@ -452,71 +451,151 @@ function Comparison({
   }
   function answerText(h: Item, k: keyof typeof fields) {
     const answer = h.browser ? h.browser.answers?.[k] : h.answers?.[k];
-    if (h.hospitalType === "Government" &&
-      ["deposit", "estimated_cost", "cashless_deposit"].includes(k))
+    if (
+      h.hospitalType === "Government" &&
+      ["deposit", "estimated_cost", "cashless_deposit"].includes(k)
+    )
       return "Not asked · Government hospital";
     if (k === "deposit" && h.browser?.range)
-      return "₹" + h.browser.range.min.toLocaleString("en-IN") +
-        "–₹" + h.browser.range.max.toLocaleString("en-IN");
+      return (
+        "₹" +
+        h.browser.range.min.toLocaleString("en-IN") +
+        "–₹" +
+        h.browser.range.max.toLocaleString("en-IN")
+      );
     if (answer === "yes") return "Yes";
     if (answer === "no") return "No";
     if (typeof answer === "number") return "₹" + answer.toLocaleString("en-IN");
     return "Unknown";
   }
   function prepareShare() {
-    const sections = [...search.items].sort((a, b) =>
-      (ranks.get(a.id)?.rank ?? Infinity) - (ranks.get(b.id)?.rank ?? Infinity)
-    ).map((h) => {
-      const listing = listingFor(h), score = requirementMatches(h, p);
-      const rank = ranks.get(h.id);
-      const finished = h.browser ? h.browser.state === "done" : !!h.answers;
-      const statements: Partial<Record<keyof typeof fields, [string, string]>> = {
-        emergency: ["The branch is accepting emergency patients", "The branch is not accepting emergency patients"],
-        capability: ["Immediate assessment is available", "Immediate assessment is not available"],
-        bed: ["The requested " + (p.bed || "bed") + " is available now", "The requested " + (p.bed || "bed") + " is not available now"],
-        scheme: ["The selected health plan is accepted", "The selected health plan is not accepted"],
-        cashless: ["Cashless treatment is possible", "Cashless treatment is not possible"],
-        approval: ["Prior approval is required", "Prior approval is not required"],
-        cashless_deposit: ["A deposit is still required with cashless treatment", "A deposit is not required with cashless treatment"],
-        ventilator: ["Ventilator support is available now", "Ventilator support is not available now"],
-        oxygen: ["Oxygen support is available now", "Oxygen support is not available now"],
-        blood: ["The requested blood is available", "The requested blood is not available"],
-      };
-      const sentences: string[] = [], unknown: string[] = [];
-      for (const k of requestedFields) {
-        const value = finished ? answerText(h, k) : "Unknown";
-        if (value.startsWith("Not asked")) continue;
-        if (value === "Unknown") { unknown.push(labels[k].toLowerCase()); continue; }
-        if (value.startsWith("₹")) {
-          sentences.push((k === "deposit" ? "The estimated initial deposit is " : "Estimated treatment costs are ") + value + ".");
-        } else {
-          const statement = statements[k]?.[value === "Yes" ? 0 : 1];
-          if (statement) sentences.push(statement + ".");
+    const sections = [...search.items]
+      .sort(
+        (a, b) =>
+          (ranks.get(a.id)?.rank ?? Infinity) -
+          (ranks.get(b.id)?.rank ?? Infinity),
+      )
+      .map((h) => {
+        const listing = listingFor(h),
+          score = requirementMatches(h, p);
+        const rank = ranks.get(h.id);
+        const finished = h.browser ? h.browser.state === "done" : !!h.answers;
+        const statements: Partial<
+          Record<keyof typeof fields, [string, string]>
+        > = {
+          emergency: [
+            "The branch is accepting emergency patients",
+            "The branch is not accepting emergency patients",
+          ],
+          capability: [
+            "Immediate assessment is available",
+            "Immediate assessment is not available",
+          ],
+          bed: [
+            "The requested " + (p.bed || "bed") + " is available now",
+            "The requested " + (p.bed || "bed") + " is not available now",
+          ],
+          scheme: [
+            "The selected health plan is accepted",
+            "The selected health plan is not accepted",
+          ],
+          cashless: [
+            "Cashless treatment is possible",
+            "Cashless treatment is not possible",
+          ],
+          approval: [
+            "Prior approval is required",
+            "Prior approval is not required",
+          ],
+          cashless_deposit: [
+            "A deposit is still required with cashless treatment",
+            "A deposit is not required with cashless treatment",
+          ],
+          ventilator: [
+            "Ventilator support is available now",
+            "Ventilator support is not available now",
+          ],
+          oxygen: [
+            "Oxygen support is available now",
+            "Oxygen support is not available now",
+          ],
+          blood: [
+            "The requested blood is available",
+            "The requested blood is not available",
+          ],
+        };
+        const sentences: string[] = [],
+          unknown: string[] = [];
+        for (const k of requestedFields) {
+          const value = finished ? answerText(h, k) : "Unknown";
+          if (value.startsWith("Not asked")) continue;
+          if (value === "Unknown") {
+            unknown.push(labels[k].toLowerCase());
+            continue;
+          }
+          if (value.startsWith("₹")) {
+            sentences.push(
+              (k === "deposit"
+                ? "The estimated initial deposit is "
+                : "Estimated treatment costs are ") +
+                value +
+                ".",
+            );
+          } else {
+            const statement = statements[k]?.[value === "Yes" ? 0 : 1];
+            if (statement) sentences.push(statement + ".");
+          }
         }
-      }
-      if (unknown.length) sentences.push("Still unconfirmed: " + unknown.join(", ") + ".");
-      return [
-        "*" + name(h) + "*",
-        rank ? (rank.tied ? "Joint " : "") + (rank.rank === 1 ? "Best match" : "Match rank " + rank.rank) : undefined,
-        finished ? score.matched + "/" + score.total + " requested criteria matched · " + score.unknown + " unknown" : "Enquiry incomplete — responses unverified",
-        score.unavailable ? "A requested care requirement is unavailable" : undefined,
-        finished ? "According to the enquiry responses: " + sentences.join(" ") : "This enquiry has not been completed; no availability is confirmed.",
-        listing.address,
-        listing.phone ? "Phone: " + listing.phone : "Phone: unavailable",
-        listing.maps ? "Map: " + listing.maps : "Map: unavailable",
-      ].filter(Boolean).join("\n");
-    });
-    setShareMessage([
-      "*SETU hospital comparison*",
-      "Search: " + stamp(search.created),
-      [p.specialty, p.bed, p.coverage, ...(p.support || [])].filter(Boolean).join(" · "),
-      ...sections,
-      "Browser enquiry responses are not hospital confirmations. Availability, coverage and costs are unverified. No bed is reserved. Match counts are not a clinical recommendation. Confirm directly with the hospital.",
-    ].filter(Boolean).join("\n\n"));
+        if (unknown.length)
+          sentences.push("Still unconfirmed: " + unknown.join(", ") + ".");
+        return [
+          "*" + name(h) + "*",
+          rank
+            ? (rank.tied ? "Joint " : "") +
+              (rank.rank === 1 ? "Best match" : "Match rank " + rank.rank)
+            : undefined,
+          finished
+            ? score.matched +
+              "/" +
+              score.total +
+              " requested criteria matched · " +
+              score.unknown +
+              " unknown"
+            : "Enquiry incomplete — responses unverified",
+          score.unavailable
+            ? "A requested care requirement is unavailable"
+            : undefined,
+          finished
+            ? "According to the enquiry responses: " + sentences.join(" ")
+            : "This enquiry has not been completed; no availability is confirmed.",
+          listing.address,
+          listing.phone ? "Phone: " + listing.phone : "Phone: unavailable",
+          listing.maps ? "Map: " + listing.maps : "Map: unavailable",
+        ]
+          .filter(Boolean)
+          .join("\n");
+      });
+    setShareMessage(
+      [
+        "*SETU hospital comparison*",
+        "Search: " + stamp(search.created),
+        [p.specialty, p.bed, p.coverage, ...(p.support || [])]
+          .filter(Boolean)
+          .join(" · "),
+        ...sections,
+        "Browser enquiry responses are not hospital confirmations. Availability, coverage and costs are unverified. No bed is reserved. Match counts are not a clinical recommendation. Confirm directly with the hospital.",
+      ]
+        .filter(Boolean)
+        .join("\n\n"),
+    );
   }
   function answerValue(h: Item, k: keyof typeof fields) {
     const text = answerText(h, k);
-    return text === "Unknown" ? <span className="unconfirmed">Unknown</span> : text;
+    return text === "Unknown" ? (
+      <span className="unconfirmed">Unknown</span>
+    ) : (
+      text
+    );
   }
 
   return (
@@ -538,49 +617,64 @@ function Comparison({
           "General enquiry"}
       </p>
       <div className="voice-journey">
-        <div>
+        <div className="comparison-heading">
           <p className="eyebrow">Hospital enquiries</p>
           <h3>Hospital comparison</h3>
           <p>Responses appear as each conversation is analysed.</p>
         </div>
-        <strong>
+        <strong className="comparison-progress">
           {completed} of {search.items.length} enquiries analysed
         </strong>
-        <button type="button" className="btn outline-btn"
-          disabled={!search.items.some((h) => h.browser ? h.browser.state === "done" : !!h.answers)}
-          onClick={prepareShare}>
-          <WhatsAppIcon size={19} /> Share comparison
-        </button>
-        {nextHospital && (
-          <button
-            className="btn"
-            disabled={!browserEnabled || busy || voiceBusy}
-            onClick={() => {
-              setSequence(true);
-              chooseBrowser(nextHospital);
-            }}
-          >
-            Continue enquiries
-          </button>
-        )}
-        <button
-          type="button"
-          className="btn outline-btn add-hospital"
-          disabled={
-            adding ||
-            voiceBusy ||
-            pendingAdded !== "" ||
-            !search.candidates?.some(
-              (candidate) =>
-                !search.items.some((h) => h.facilityId === candidate.facility),
-            ) ||
-            !search.candidateExpires ||
-            search.candidateExpires <= Date.now()
-          }
-          onClick={() => showPool(true)}
+        <div
+          className="comparison-actions"
+          role="group"
+          aria-label="Comparison actions"
         >
-          <Plus size={18} aria-hidden="true" /> Add hospital
-        </button>
+          {nextHospital && (
+            <button
+              className="btn"
+              disabled={!browserEnabled || busy || voiceBusy}
+              onClick={() => {
+                setSequence(true);
+                chooseBrowser(nextHospital);
+              }}
+            >
+              Continue enquiries
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn outline-btn"
+            disabled={
+              !search.items.some((h) =>
+                h.browser ? h.browser.state === "done" : !!h.answers,
+              )
+            }
+            onClick={prepareShare}
+          >
+            <WhatsAppIcon size={19} /> Share comparison
+          </button>
+          <button
+            type="button"
+            className="btn outline-btn add-hospital"
+            disabled={
+              adding ||
+              voiceBusy ||
+              pendingAdded !== "" ||
+              !search.candidates?.some(
+                (candidate) =>
+                  !search.items.some(
+                    (h) => h.facilityId === candidate.facility,
+                  ),
+              ) ||
+              !search.candidateExpires ||
+              search.candidateExpires <= Date.now()
+            }
+            onClick={() => showPool(true)}
+          >
+            <Plus size={18} aria-hidden="true" /> Add hospital
+          </button>
+        </div>
         <p className="hint">
           Match order updates from completed answers. Missing replies stay
           unknown.
@@ -762,16 +856,38 @@ function Comparison({
         responses update the order. This is not a clinical recommendation.
       </p>
       {shareMessage !== undefined && (
-        <Dialog title="Share comparison on WhatsApp" close={() => setShareMessage(undefined)}>
-          <p>Review the summary below. Patient name, age and conversation transcripts are excluded. Choose a recipient and send the message in WhatsApp.</p>
+        <Dialog
+          title="Share comparison on WhatsApp"
+          close={() => setShareMessage(undefined)}
+        >
+          <p>
+            Review the summary below. Patient name, age and conversation
+            transcripts are excluded. Choose a recipient and send the message in
+            WhatsApp.
+          </p>
           <label className="field">
             <span>Message preview</span>
-            <textarea readOnly value={shareMessage} rows={12} style={{ width: "100%", resize: "vertical" }} />
+            <textarea
+              readOnly
+              value={shareMessage}
+              rows={12}
+              style={{ width: "100%", resize: "vertical" }}
+            />
           </label>
-          <a className="btn" href={"https://wa.me/?text=" + encodeURIComponent(shareMessage)} target="_blank" rel="noopener noreferrer">
+          <a
+            className="btn"
+            href={"https://wa.me/?text=" + encodeURIComponent(shareMessage)}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
             <WhatsAppIcon size={19} /> Open WhatsApp
           </a>
-          <button className="text-link" onClick={() => setShareMessage(undefined)}>Cancel</button>
+          <button
+            className="text-link"
+            onClick={() => setShareMessage(undefined)}
+          >
+            Cancel
+          </button>
         </Dialog>
       )}
       {poolOpen && (
@@ -922,160 +1038,6 @@ function Comparison({
   );
 }
 
-const inventory: Record<VoiceCheck["inventory"], string> = {
-  unconfigured: "Add Exotel account credentials.",
-  denied:
-    "Exotel denied the inventory request. Check the account, API region and permissions.",
-  unavailable: "Exotel’s number inventory could not be verified.",
-  empty: "Exotel returned no ExoPhones.",
-  listed: "An ExoPhone is listed. Configure the outgoing number.",
-  mismatch: "The outgoing number is missing from the Exotel inventory.",
-  matched:
-    "The outgoing number matches the Exotel inventory. Confirm outbound access in Exotel.",
-};
-
-function VoiceSetup() {
-  const [result, setResult] = useState<VoiceCheck>();
-  const [checking, setChecking] = useState(false);
-  const [problem, setProblem] = useState("");
-  async function check() {
-    setChecking(true);
-    setProblem("");
-    setResult(undefined);
-    try {
-      setResult(await api<VoiceCheck>({ action: "check" }));
-    } catch (e) {
-      setProblem((e as Error).message);
-    } finally {
-      setChecking(false);
-    }
-  }
-  const labels = {
-    caller: "Outgoing number",
-    agent: "Agent ID",
-    flow: "App flow ID",
-    recipient: "Demo recipient",
-    webhook: "Webhook secret",
-    limit: "Daily limit",
-  };
-  return (
-    <section className="voice-setup">
-      <h3>Exotel setup</h3>
-      <p className="hint">Check server settings without making a call.</p>
-      <button className="text-link" disabled={checking} onClick={check}>
-        {checking ? "Checking…" : "Check setup"}
-      </button>
-      <div role="status">
-        {problem}
-        {result && (
-          <>
-            <p>
-              {result.inventory === "denied" && result.accountStatus === 200
-                ? "The account check succeeded. Exotel denied access to the ExoPhone list."
-                : result.inventoryStatus === 404 && result.accountStatus === 200
-                  ? "Account access verified. Exotel couldn’t return the number inventory. Check the ExoPhones dashboard."
-                  : inventory[result.inventory]}
-            </p>
-            {result.inventoryStatus && result.inventoryStatus >= 400 && (
-              <small>
-                {result.region} API · Inventory {result.inventoryStatus}
-                {result.accountStatus
-                  ? " · Account " + result.accountStatus
-                  : ""}
-              </small>
-            )}
-            <dl>
-              {(Object.keys(labels) as (keyof typeof labels)[]).map((key) => (
-                <div key={key}>
-                  <dt>{labels[key]}</dt>
-                  <dd>{result[key] ? "Set" : "Check"}</dd>
-                </div>
-              ))}
-            </dl>
-          </>
-        )}
-      </div>
-    </section>
-  );
-}
-
-function Access({
-  account,
-  reload,
-}: {
-  account: Account;
-  reload: () => Promise<void>;
-}) {
-  const [message, notify] = useState("");
-  async function change(id: string, allowed: boolean) {
-    notify("");
-    try {
-      await api({ action: "grant", id, allowed });
-      await reload();
-      notify(allowed ? "Permission granted." : "Permission removed.");
-    } catch (e) {
-      notify((e as Error).message);
-    }
-  }
-  return (
-    <details className="access">
-      <summary>Account &amp; permissions</summary>
-      <div className="stack">
-        <div>
-          <strong>{account.admin ? "Administrator" : "Demo presenter"}</strong>
-          <p className="hint">
-            All signed-in users can run browser voice demos for their saved
-            hospitals.{" "}
-            {account.allowed && account.enabled
-              ? "Telephone demo calling is also on. Each paid call requires confirmation."
-              : "Browser demos use your microphone and speakers."}
-          </p>
-        </div>
-        <span>
-          Member ID
-          <br />
-          <code>{account.id}</code>
-        </span>
-        {account.admin && (
-          <>
-            <VoiceSetup />
-            <form
-              className="stack"
-              onSubmit={(e) => {
-                e.preventDefault();
-                void change(
-                  String(new FormData(e.currentTarget).get("member")).trim(),
-                  true,
-                );
-              }}
-            >
-              <Field label="Trusted presenter’s member ID">
-                <input required name="member" autoComplete="off" />
-              </Field>
-              <button className="btn outline-btn">
-                Grant demo call access
-              </button>
-            </form>
-            {account.delegated.map((id) => (
-              <div key={id}>
-                <code>{id}</code>
-                <br />
-                <button
-                  className="text-link"
-                  onClick={() => void change(id, false)}
-                >
-                  Remove call access
-                </button>
-              </div>
-            ))}
-            {message && <p role="status">{message}</p>}
-          </>
-        )}
-      </div>
-    </details>
-  );
-}
-
 export default function Enquiries() {
   const user = useIdentity();
   const [account, setAccount] = useState<Account>();
@@ -1149,7 +1111,7 @@ export default function Enquiries() {
       <Intro
         tag="Your SETU account"
         title="Saved enquiries"
-        copy="Saved searches and practice history. Browser responses are not hospital confirmations."
+        copy="Review your hospital enquiries and comparison results. Browser responses are not hospital confirmations."
       />
       <div className="wrap enquiry-layout">
         <div id="comparison" tabIndex={-1} className="stack">
@@ -1194,114 +1156,101 @@ export default function Enquiries() {
           aria-label="Saved searches and account"
         >
           <h2 className="mobile-history-heading">Saved searches and account</h2>
-          {user && <p className="hint">{user.email}</p>}
           <Link className="btn" href="/emergency/">
             Find hospitals →
-          </Link>
-          {user && (
-            <Link className="text-link" href="/profiles/">
-              <UsersRound size={19} />
-              Profiles &amp; preferences
-            </Link>
-          )}
-          <Link className="text-link" href="/rehearsal/">
-            <AudioLines size={19} />
-            Practice history
-          </Link>
-          <Link className="text-link" href="/rehearsal/?step=whatsapp">
-            <WhatsAppIcon size={19} /> Preview a sample message
           </Link>
           {user === null && (
             <Link className="btn outline-btn" href="/sign-in/">
               Sign in
             </Link>
           )}
-          {active && (!!active.searches.length || page > 0 || stars) && (
-            <div className="history-filter">
-              <button
-                aria-pressed={!stars}
-                onClick={() => {
-                  if (stars || page) view(0, false);
-                }}
-              >
-                All saved
-              </button>
-              <button
-                aria-pressed={stars}
-                onClick={() => {
-                  if (!stars || page) view(0, true);
-                }}
-              >
-                Favourites
-              </button>
-            </div>
-          )}
-          {!!active?.searches.length && (
-            <div className="saved-searches">
-              {active.searches.map((s) => (
-                <button
-                  className="saved-entry"
-                  key={s.id}
-                  aria-pressed={search?.id === s.id}
-                  onClick={() => {
-                    choose(s.id);
-                    window.history.replaceState(
-                      null,
-                      "",
-                      page || stars
-                        ? "/enquiries/"
-                        : "/enquiries/?request=" + s.id,
-                    );
-                    document.getElementById("comparison")?.focus();
-                  }}
-                >
-                  <small>{stamp(s.created)}</small>
-                  <strong>
-                    {s.preferences.specialty ||
-                      s.preferences.context ||
-                      "Emergency care"}
-                  </strong>
-                  <span>
-                    {s.items.length}{" "}
-                    {s.items.length === 1 ? "listing" : "listings"} ·{" "}
-                    {s.items.filter((h) => h.answers).length} with replies
-                  </span>
-                </button>
-              ))}
-            </div>
-          )}
-          {active && (page > 0 || active.more) && (
-            <div className="flex flex-wrap gap-4 items-center">
-              {page > 0 && (
-                <button
-                  className="text-link"
-                  onClick={() => view(page - 1, stars)}
-                >
-                  ← Newer
-                </button>
+          <details className="previous-enquiries">
+            <summary>Previous enquiries</summary>
+            <div className="stack previous-enquiries-content">
+              {active && (!!active.searches.length || page > 0 || stars) && (
+                <div className="history-filter">
+                  <button
+                    aria-pressed={!stars}
+                    onClick={() => {
+                      if (stars || page) view(0, false);
+                    }}
+                  >
+                    All enquiries
+                  </button>
+                  <button
+                    aria-pressed={stars}
+                    onClick={() => {
+                      if (!stars || page) view(0, true);
+                    }}
+                  >
+                    Favourites
+                  </button>
+                </div>
               )}
-              <span>Page {page + 1}</span>
-              {active.more && (
-                <button
-                  className="text-link"
-                  onClick={() => view(page + 1, stars)}
-                >
-                  Older →
-                </button>
+              {!!active?.searches.length && (
+                <div className="saved-searches">
+                  {active.searches.map((s) => (
+                    <button
+                      className="saved-entry"
+                      key={s.id}
+                      aria-pressed={search?.id === s.id}
+                      onClick={() => {
+                        choose(s.id);
+                        window.history.replaceState(
+                          null,
+                          "",
+                          page || stars
+                            ? "/enquiries/"
+                            : "/enquiries/?request=" + s.id,
+                        );
+                        document.getElementById("comparison")?.focus();
+                      }}
+                    >
+                      <small>{stamp(s.created)}</small>
+                      <strong>
+                        {s.preferences.specialty ||
+                          s.preferences.context ||
+                          "Emergency care"}
+                      </strong>
+                      <span>
+                        {s.items.length}{" "}
+                        {s.items.length === 1 ? "listing" : "listings"} ·{" "}
+                        {s.items.filter((h) => h.answers).length} with replies
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {active && (page > 0 || active.more) && (
+                <div className="flex flex-wrap gap-4 items-center">
+                  {page > 0 && (
+                    <button
+                      className="text-link"
+                      onClick={() => view(page - 1, stars)}
+                    >
+                      ← Newer
+                    </button>
+                  )}
+                  <span>Page {page + 1}</span>
+                  {active.more && (
+                    <button
+                      className="text-link"
+                      onClick={() => view(page + 1, stars)}
+                    >
+                      Older →
+                    </button>
+                  )}
+                </div>
+              )}
+              {active && !active.searches.length && (
+                <p className="hint">
+                  {stars
+                    ? "No favourite enquiries yet."
+                    : "No previous enquiries yet."}
+                </p>
               )}
             </div>
-          )}
-          {active && <Access account={active} reload={reload} />}
-          {user && (
-            <button
-              className="text-link"
-              onClick={() =>
-                void signOut().catch(() => warn("Sign-out failed. Try again."))
-              }
-            >
-              Sign out
-            </button>
-          )}
+          </details>
         </aside>
       </div>
     </>

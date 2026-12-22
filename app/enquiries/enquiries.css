@@ -462,3 +462,71 @@
     justify-self: stretch;
   }
 }
+.previous-enquiries {
+  border-block: 1px solid #d8cce7;
+  padding-block: 16px;
+}
+.previous-enquiries > summary {
+  cursor: pointer;
+  color: var(--color-purple);
+  font-weight: 600;
+  min-height: 28px;
+  line-height: 28px;
+}
+.previous-enquiries-content {
+  margin-top: 16px;
+}
+.enquiry-sheet .voice-journey {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 16px 20px;
+  padding: 20px 24px;
+}
+.comparison-progress {
+  align-self: start;
+  padding-top: 3px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.comparison-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.enquiry-sheet .voice-journey .comparison-actions .btn {
+  width: auto;
+  min-height: 44px;
+  padding: 10px 16px;
+  font-size: 14px;
+  line-height: 22px;
+  gap: 7px;
+}
+.voice-journey > .hint {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+@media (max-width: 650px) {
+  .enquiry-sheet .voice-journey {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    padding: 18px;
+  }
+  .comparison-progress {
+    padding: 0;
+  }
+  .comparison-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .enquiry-sheet .voice-journey .comparison-actions .btn {
+    width: 100%;
+    min-width: 0;
+    padding-inline: 8px;
+    font-size: 13px;
+  }
+  .comparison-actions > .btn:not(.outline-btn) {
+    grid-column: 1 / -1;
+  }
+}

@@ -3,9 +3,9 @@ import Link from "next/link";
 import Accessibility from "./Accessibility";
 import LanguagePicker from "./LanguagePicker";
 import { AskTrigger } from "./AskSetu";
-import { AuthRedirect, useIdentity } from "./Identity";
+import { AuthRedirect, useIdentity, signOut } from "./Identity";
 import { usePathname } from "next/navigation";
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   Menu,
@@ -14,7 +14,70 @@ import {
   Phone,
   TriangleAlert,
   Globe2,
+  UserRound,
+  LogOut,
 } from "lucide-react";
+
+function AccountMenu({ email }: { email?: string }) {
+  const ref = useRef<HTMLDetailsElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  function close() {
+    if (ref.current) ref.current.open = false;
+  }
+  useEffect(() => {
+    function outside(event: PointerEvent) {
+      if (!ref.current?.contains(event.target as Node)) close();
+    }
+    function escape(event: KeyboardEvent) {
+      if (event.key === "Escape" && ref.current?.open) {
+        close();
+        ref.current.querySelector("summary")?.focus();
+      }
+    }
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, []);
+  async function leave() {
+    setBusy(true);
+    setError("");
+    try {
+      await signOut();
+    } catch {
+      setError("Sign-out failed. Try again.");
+      setBusy(false);
+    }
+  }
+  return (
+    <details className="profile-dropdown" ref={ref}>
+      <summary className="profile-trigger" aria-label="Account menu" title="Account">
+        <UserRound size={20} aria-hidden="true" />
+      </summary>
+      <div className="profile-popover">
+        {email && <p className="profile-email">{email}</p>}
+        <Link href="/profiles/" onClick={close}>
+          Profile &amp; preferences
+        </Link>
+        <Link href="/enquiries/" onClick={close}>
+          My enquiries
+        </Link>
+        <button type="button" onClick={() => void leave()} disabled={busy}>
+          <LogOut size={17} aria-hidden="true" />{" "}
+          {busy ? "Signing out…" : "Sign out"}
+        </button>
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
+    </details>
+  );
+}
 
 export function Dialog({
   title,
@@ -139,13 +202,17 @@ export function Header() {
           {true && (
             <div className="account">
               <LanguagePicker />
-              <Link
-                className="btn outline-btn"
-                href={user ? "/enquiries/" : "/sign-in/"}
-                onClick={() => setMenu(false)}
-              >
-                {user ? "Account" : "Sign in"}
-              </Link>
+              {user ? (
+                <AccountMenu email={user.email} />
+              ) : (
+                <Link
+                  className="btn outline-btn"
+                  href="/sign-in/"
+                  onClick={() => setMenu(false)}
+                >
+                  Sign in
+                </Link>
+              )}
             </div>
           )}
           <button

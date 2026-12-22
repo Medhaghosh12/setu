@@ -171,6 +171,18 @@ test("cached nearby hospitals join the enquiry and re-rank the comparison withou
   await expect(first).toContainText("Best match");
   await expect(first).toContainText(rows[0].phone);
   await expect(first).toContainText(rows[0].address);
+  await expect(page.getByText("Account & permissions")).toHaveCount(0);
+  await expect(page.getByRole("button", {name:"Check setup", exact:true})).toHaveCount(0);
+  await page.getByLabel("Account menu", {exact:true}).click();
+  await expect(page.locator("header").getByRole("button", {name:"Sign out",exact:true})).toBeVisible();
+  await page.keyboard.press("Escape");
+  const previous = page.locator(".previous-enquiries");
+  await expect(previous).not.toHaveAttribute("open", "");
+  await expect(previous.locator(".saved-entry").first()).toBeHidden();
+  await previous.locator("summary").click();
+  await expect(previous.locator(".saved-entry").first()).toBeVisible();
+  await previous.locator("summary").click();
+  await expect(previous.locator(".saved-entry").first()).toBeHidden();
   await page.getByRole("button", { name: "Share comparison", exact: true }).click();
   const sharing = page.getByRole("dialog", { name: "Share comparison on WhatsApp" });
   const message = await sharing.getByLabel("Message preview").inputValue();
@@ -215,6 +227,14 @@ test("cached nearby hospitals join the enquiry and re-rank the comparison withou
     fullPage: true,
   });
   await page.keyboard.press("Escape");
+  await page.locator(".voice-journey").screenshot({ path: ".tools/compact-toolbar-mobile.png" });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const actionRow = page.getByRole("group", { name: "Comparison actions" });
+  await expect(actionRow.getByRole("button")).toHaveCount(3);
+  const tops = await actionRow.getByRole("button").evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().top));
+  expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(2);
+  await page.locator(".voice-journey").screenshot({ path: ".tools/compact-toolbar-desktop.png" });
+  await page.setViewportSize({ width: 390, height: 844 });
   items[2].browser = browser("c", {
     emergency: "yes",
     capability: "yes",

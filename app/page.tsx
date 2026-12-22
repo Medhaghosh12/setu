@@ -15,7 +15,6 @@ import {
   Check,
 } from "lucide-react";
 import Link from "next/link";
-import { Status } from "@/components/Ui";
 import WhatsApp from "@/components/WhatsApp";
 
 const story = [
@@ -51,18 +50,6 @@ const barriers = [
     "How can I help from here?",
     "Which hospitals are closest to the patient, and how can I reach them?",
     "mint",
-  ],
-];
-const reasons = [
-  ["One search", "Compare nearby branches and estimated travel times."],
-  [
-    "Health cards and insurance",
-    "Keep the patient’s plan details handy when you call.",
-  ],
-  ["Care from another city", "Search near the patient, wherever you are."],
-  [
-    "Travel time",
-    "See estimated driving times to the correct hospital branch.",
   ],
 ];
 const questions = [
@@ -115,7 +102,7 @@ export default function Home() {
               </span>
             </h1>
             <p className="lead">
-              Find hospitals near the patient and compare travel times.
+              Discover nearby hospitals. Let AI make the enquiries.
             </p>
             <div className="hero-actions">
               <Link className="btn" href="/emergency/">
@@ -243,41 +230,9 @@ export default function Home() {
           </div>
         </div>
       </section>
-      <section className="wrap section trust">
-        <div>
-          <h2>Know before you go</h2>
-          <p>Check with the hospital about beds, doctors and costs.</p>
-        </div>
-        <div className="lavender">
-          <article className="example-reply">
-            <h3>How to read a hospital reply</h3>
-            <span className="example-marker">Example reply</span>
-            <h3>Lakeview Medical Centre</h3>
-            <small>Government · 4.2 km</small>
-            <Status tone="yes">Bed available when the hospital replied</Status>
-            <Status>Doctor availability unconfirmed</Status>
-            <Status>Health card acceptance unconfirmed</Status>
-            <small>Source: an illustrative admissions-desk reply</small>
-            <p>Availability can change. Confirm admission with the hospital.</p>
-          </article>
-        </div>
-      </section>
-      <div className="lilac">
-        <section className="wrap section reasons">
-          <h2>How SETU helps</h2>
-          <div>
-            {reasons.map(([title, copy]) => (
-              <article key={title}>
-                <h3>{title}</h3>
-                <p>{copy}</p>
-              </article>
-            ))}
-          </div>
-        </section>
-      </div>
       <div className="lavender">
         <section className="wrap section faq" id="faq">
-          <div>
+          <div className="faq-intro">
             <p className="eyebrow">Ask SETU</p>
             <h2>Have a question?</h2>
             <p>Ask about hospitals, health cards or using SETU.</p>
