@@ -4,7 +4,7 @@
 
 SETU is a healthcare coordination prototype that brings hospital discovery, voice enquiries and comparison into one journey. It helps a person coordinating care understand their options near the patient, including when they are in another city.
 
-**[Open SETU](https://setu-care-demo.netlify.app/)** · **[Development preview](https://browser-voice--setu-care-demo.netlify.app/)** · **[Figma](https://www.figma.com/design/kwqVbeg7gbp2n9GL6lJT52/Setu-website-direction?node-id=0-1)**
+**[Open SETU](https://setu-care-demo.netlify.app/)** · **[Figma](https://www.figma.com/design/kwqVbeg7gbp2n9GL6lJT52/Setu-website-direction?node-id=0-1)**
 
 > This is a demonstration, not an emergency dispatch or admission service. Discovery does not verify beds, specialists, insurance eligibility or costs. Browser voice responses are not hospital confirmations. Use fictional patient information when testing.
 
