@@ -84,11 +84,13 @@ export function Dialog({
   close,
   children,
   closeLabel = "Close",
+  className,
 }: {
   title: string;
   close: () => void;
   children: React.ReactNode;
   closeLabel?: string;
+  className?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -104,6 +106,7 @@ export function Dialog({
   }, []);
   return (
     <dialog
+      className={className}
       ref={ref}
       aria-labelledby={titleId}
       onCancel={close}
