@@ -1,84 +1,157 @@
-# SETU · Hospital discovery
+﻿# SETU
 
-**Continuing on another laptop, especially for UI work? Start with [HANDOFF.md](HANDOFF.md).** It contains clone/setup commands, current integration status, design guidance, verification and safe preview deployment steps. Some historical rollout notes below predate that handoff.
+**Discover nearby hospitals. Let AI make the enquiries.**
 
-A responsive Next.js demo for finding and comparing hospitals. The [Figma file](https://www.figma.com/design/kwqVbeg7gbp2n9GL6lJT52/Setu-website-direction?node-id=0-1) supplied the desktop designs and artwork. Mobile layouts and the intermediate emergency context screen were added for the prototype.
+SETU is a healthcare coordination prototype that brings hospital discovery, voice enquiries and comparison into one journey. It helps a person coordinating care understand their options near the patient, including when they are in another city.
 
-## Try the demo
+**[Open SETU](https://setu-care-demo.netlify.app/)** · **[Development preview](https://browser-voice--setu-care-demo.netlify.app/)** · **[Figma](https://www.figma.com/design/kwqVbeg7gbp2n9GL6lJT52/Setu-website-direction?node-id=0-1)**
 
-1. Choose **Find emergency care**, enter `560103` and select who needs help.
-2. Select an example context and optional bed type. Set any preferred deposit limit.
-3. Pick an optional plan such as **Activ One** and a specialty, or continue without insurance.
-4. Keep **Hospital discovery** selected. Open the listing details to review the data source and unsent questions. Select two facilities to compare.
-5. Use **Help someone else** to try a remote search for Kolkata, West Bengal with Swasthya Sathi.
-6. To preview fictional phone replies, explicitly select **Simulated enquiries** instead. Only this mode uses the sample Bengaluru and Kolkata hospitals.
+> This is a demonstration, not an emergency dispatch or admission service. Discovery does not verify beds, specialists, insurance eligibility or costs. Browser voice responses are not hospital confirmations. Use fictional patient information when testing.
 
-The wallet supports fictional PDFs, JPGs and PNGs up to 5 MB, plus manual review and deletion. Example values are prefilled and are never extracted from the file. Guest search stays open. Sign in before searching and choose **Save shortlist** to review a practice case under **Account**.
+## Design
 
-## Accounts and enquiries
+SETU uses a warm, editorial visual identity rather than a conventional dashboard-first layout. Expressive headlines, intentional whitespace and original Figma illustrations give the product an optimistic, professional character.
 
-Browser voice roleplay is implemented for saved hospital comparisons. An authorised presenter can speak as each hospital's admissions desk through ElevenLabs. Each conversation has independent result storage, signed callback verification and bounded server-side recovery. The [presenter preview](https://browser-voice--setu-care-demo.netlify.app/enquiries/) has passed runtime schema, agent access and token issuance checks. A live microphone conversation still needs verification. See [browser voice setup](docs/browser-voice-setup.md) for provider settings and the pending webhook connection.
+| Element | Design choice |
+| --- | --- |
+| Primary colours | Aubergine `#38265C`, purple `#5A36A0`, lilac `#E8DEFF` |
+| Supporting colours | Fresh green `#A6D865`, warm ivory `#FFFDF8`, mint `#E5F4D6` |
+| Typography | Outfit Variable for display text; DM Sans Variable for interface copy |
+| Layout | Full-width backgrounds, a shared content grid and responsive gutters |
+| Illustration | SETU ribbon assets and 3D artwork with responsive WebP derivatives |
+| Motion | Motion for interface interactions; GSAP/ScrollTrigger for selected storytelling |
 
-Netlify Identity verifies users. Choose **Open** under Identity → Registration to allow public sign-up and enable Google under External providers. The page checks these settings on load. Users can register with email and password when email is enabled, then follow the email confirmation link if required. Switching back to **Invite only** hides public registration and preserves existing account sign-in and invitations.
+The homepage network explains five steps: **care location → nearby hospitals → AI enquiries → comparison → WhatsApp sharing**. Icons, paths and click targets share a coordinate system so the interactive composition scales together. A compact green process strip provides an overview beneath it.
 
-Assign the Identity role `setu-admin` only to the trusted presenter. Sign in again after role changes to refresh the session. An admin can grant and revoke calling access under **Account & permissions** using a trusted member's ID. Each member must open their account once to create a profile. New profiles have no calling permission.
+Desktop comparison uses a table. On tablet and phone screens, it becomes stacked hospital summaries with expandable answers, visible contacts and match indicators. Previous enquiries stay collapsed until opened. Account details and sign-out live in the header's profile menu.
 
-The Netlify deploy applies the SQL migrations in `netlify/database/migrations/`. Test on a preview with fictional data. Local static serving has guest features only. Run `npm run test:backend` for the in-memory database and provider tests. Run `npm run build` followed by `npm test` for browser tests including the local Identity fixtures.
+Keyboard navigation, focus restoration, labelled controls, touch targets and reduced-motion preferences are part of the implementation. Heavy artwork is generated in responsive sizes, and optional interfaces load on demand.
 
-The server signs up to five discovery results for one account for 30 minutes. Saving is explicit. Each saved search includes the selected fictional situation, specialty, bed, scheme and language. Google listings use place IDs and fetch fresh display names when opened. Directory names come from the saved snapshot. Saved searches are paginated in groups of 15. Star an individual listing and select **Favourites** to revisit its comparison, including older shortlists. Use fictional information only. No retention or automatic purge policy is configured for this demo.
+## User journey
 
-Use **Account → Profiles & preferences** to save up to ten fictional profiles. Select a profile from emergency search or start from its **Find care** button to prefill the insurance plan, hospital preference and opening language. The user can override or skip insurance. Starting from a profile clears the previous situation and location. Nicknames and relationship labels stay out of discovery and voice requests. Changes to a profile do not rewrite past requests. The WhatsApp choice records interest only. No phone number or consent is collected.
+```mermaid
+flowchart LR
+    A[Location and care preferences] --> B[Hospital discovery]
+    B --> C[Top two saved candidates]
+    C --> D[Separate browser voice enquiries]
+    D --> E[Structured response extraction]
+    E --> F[Hospital comparison]
+    F --> G[Manual WhatsApp summary]
+    F --> H[Add a cached nearby hospital]
+    H --> D
+```
 
-[Voice rehearsal](/rehearsal/) replays four test cases from a temporary local database. Run `npm run voice:rehearse` to check that the recorded walkthrough still matches dispatch, webhook, reconciliation and storage behaviour. The test uses fictional data and a transport that never dials. If the intended behaviour changes, review the assertions, run `npm run voice:rehearse -- --write` and inspect `lib/voice/rehearsal.json` before publishing.
+1. **Describe the need.** Capture the patient's location, who needs care, emergency context and optional name/age. Preferences include ward, support, blood group, coverage, hospital types, specialty and admission-deposit budget. Skipped, zero and unlimited budgets remain distinct.
+2. **Discover hospitals.** Google-backed discovery resolves an Indian location, finds hospital candidates and calculates driving estimates. A lightweight insurance directory provides coverage evidence and a fallback when Maps is unavailable. Directory listings alone do not establish proximity or current acceptance.
+3. **Prepare enquiries.** Guests can browse discovery results. For signed-in users, Find hospitals saves two nearby candidates and opens the first voice panel. Up to three additional candidates remain available from the same search within a 30-minute cache window.
+4. **Run browser voice.** The user grants microphone permission and speaks as the hospital receptionist. ElevenLabs asks about the selected requirements in a separate session for each hospital. This uses real browser audio; it does not dial the hospital's phone number.
+5. **Extract and compare.** Each completed conversation produces structured answers. The sequence waits for extraction before advancing. Missing, failed or ambiguous replies remain unconfirmed rather than becoming successful results.
+6. **Share or expand.** Compare hospital contacts, locations, map links and matched criteria. Add another cached hospital to run its enquiry and update rankings. Share comparison opens a reviewable message followed by WhatsApp; the user chooses a recipient and sends it.
 
-See [voice setup](lib/voice/README.md) before testing with a consenting recipient. Public visitors can only use the fictional simulation.
+### Voice and ranking
 
-Signed-in members can preview each unsent enquiry in the saved comparison, including the branch-specific English or Hindi greeting. Previewing does not request a phone call. **Account & permissions** distinguishes account permission from the calling switch. Administrators can use **Check setup** for a read-only check of configuration and Exotel number inventory. Only the provider can establish outbound access.
+The configured ElevenLabs agent uses Alisha's voice and supports English, Hindi, Bengali, Kannada and Tamil. Its prompt starts in English, follows the receiver's language and tracks unanswered questions across language switches. Optional patient name and age can be supplied only when asked, following branch confirmation.
 
-[Try the WhatsApp demo](/rehearsal/?step=whatsapp) at the end of the sample comparison. Preview fixed English or Hindi text for the reporter or another recipient. Open a manual draft or rehearse delivery and failure offline. [Automatic Exotel delivery](docs/whatsapp.md) remains off.
+Provider transcripts retain the spoken language. Structured comparison fields use canonical English answers and numeric INR values. Signed callbacks save results; bounded server-side reconciliation can recover reports that arrive late.
+
+Ranking counts explicitly matched requested criteria. Unknown answers earn no points. An unavailable requested clinical requirement excludes a hospital from the best-match ranks. Ties share a rank, and pending additional enquiries do not erase existing completed ranks. These counts explain the responses; they are not a clinical recommendation.
+
+## WhatsApp experiences
+
+| Experience | Behaviour |
+| --- | --- |
+| **Homepage: Chat on WhatsApp** | A browser-local, fictional walkthrough in an iPhone-proportioned frame. No WhatsApp connection, hospital search or paid call is made. |
+| **Comparison: Share comparison** | A natural-language summary generated from saved answers, opened as a WhatsApp draft. Sending is manual. Patient name, age and transcripts are excluded. |
+
+The homepage mock mirrors the request form's options. Poll choices send on click; multi-select questions require confirmation. Text questions such as location, name, age and custom descriptions simulate typing directly into a read-only composer before Send. Optional text fields can be skipped.
+
+It includes automatic playback, pause, one-message stepping, opt-in notification sounds and a conversation menu. Choices and sending remain interactive while paused. Its branding and verification badge are illustrative, with the fictional-data notice outside the phone.
+
+## Technical architecture
+
+| Layer | Implementation |
+| --- | --- |
+| Frontend | Next.js 16 App Router, React 19, TypeScript |
+| Styling | Tailwind CSS 4, scoped CSS, shared design tokens, Lucide icons |
+| Animation | Motion; selectively loaded GSAP/ScrollTrigger |
+| Hosting | Next.js static export served by Netlify |
+| Backend | Netlify Functions for discovery, saved enquiries, browser sessions and provider events |
+| Authentication | Netlify Identity, including configured Google sign-in |
+| Persistence | Netlify Database/PostgreSQL and committed SQL migrations |
+| Discovery | Google Places API (New), Geocoding API, Routes API and a compressed insurance lookup |
+| Voice | ElevenLabs React/JS SDKs, server-issued conversation tokens and signed result webhooks |
+| Browser storage | Session storage for drafts/search cache; IndexedDB for the local Health Wallet |
+| Testing | Playwright browser tests and Node backend tests with provider/database fixtures |
+
+The static frontend calls serverless endpoints for privileged work. API credentials stay server-side. Account ownership is checked before saved enquiries, sessions and cached candidates can be used. The browser receives a conversation token rather than the ElevenLabs API key.
+
+The Health Wallet stores demonstration documents and manually entered details in the current browser. It does not perform OCR or upload documents to the voice provider. Account profiles/preferences and saved enquiries use the database; the wallet itself is not an account-synchronised document store.
+
+### Code map
+
+| Area | Files |
+| --- | --- |
+| Homepage and design | `app/page.tsx`, `app/home.css`, `app/globals.css`, `components/Network.tsx` |
+| Request form and options | `components/Request.tsx`, `lib/request-options.ts`, `lib/coverage.ts` |
+| Discovery and cache | `app/search/discover/`, `lib/discovery/`, `lib/proximity-cache.ts` |
+| Comparison and ranking | `app/enquiries/`, `lib/comparison.ts`, `lib/enquiry-sequence.ts` |
+| Browser voice UI | `components/BrowserVoice.tsx`, `lib/browser-voice.ts` |
+| Agent prompt and extraction schema | `lib/voice/elevenlabs/` |
+| WhatsApp mock | `components/WhatsApp.tsx`, `components/WhatsAppDemo.tsx`, `components/whatsapp-demo.css` |
+| Backend and migrations | `netlify/functions/`, `lib/coordination/`, `netlify/database/migrations/` |
+
+The browser prompt is [lib/voice/elevenlabs/system-prompt.txt](lib/voice/elevenlabs/system-prompt.txt). The older [Exotel prompt](lib/voice/system-prompt.txt) belongs to a different integration; changing it does not update the browser agent. Coordinate hosted agent settings and repository snapshots when changing voice behaviour.
 
 ## Run locally
 
-Use Node 24 and npm. This Windows workspace also has a project-local Node distribution under the ignored `.tools` directory. If Node is missing from PATH, start a PowerShell session in the repository and run the following line first.
+Use **Node.js 24** and npm. The repository declares Node 22 or newer; Netlify builds with Node 24.
 
-```powershell
-$env:Path = "$(Get-Location)\.tools\node;$env:Path"
+```sh
+git clone https://github.com/Medhaghosh12/setu.git
+cd setu
+npm ci
+npm run dev
 ```
 
-- `npm ci` installs dependencies on a fresh checkout.
-- `npm run dev` starts Next development with both functions running in process. Restart after changing function code or environment variables.
-- `npm run check` checks TypeScript.
-- `npm run discovery:test` and `npm run directory:test` check ranking, search adapters, error handling, API input and insurance data. Google responses are fixtures.
-- `npm run build` generates responsive WebP copies of the Figma artwork and exports the pages to `out/`.
-- `npm start` serves the export with both endpoints at http://127.0.0.1:4173.
-- `npm test` tests the export after a build. Playwright uses installed Chrome on Windows and Chromium on other platforms. Set `BROWSER_CHANNEL` to override the browser channel. Install Chromium with `npx playwright install chromium` if required on other platforms.
+Open the address printed by the server, normally **http://127.0.0.1:3000**. On Windows, use `npm.cmd` if PowerShell blocks `npm.ps1`.
 
-## Deployment
+For optional live discovery, copy [.env.example](.env.example) to `.env.local` and configure a server-side Google Maps key. Without it, local discovery uses the partial directory. Frontend work and the WhatsApp mock do not require paid-service credentials.
 
-Publish `out/` together with `netlify/functions/`. For a linked Netlify project, use `netlify deploy --no-build --dir out --functions netlify/functions` after building, or use the included `netlify.toml` for a Git-connected deployment. A static file server on its own cannot serve discovery or enquiry events. Directory search requires no database, provider keys or user login. Run via HTTP on localhost or HTTPS for geolocation and browser storage. Opening files directly from disk will not work.
+The local server handles discovery and simulation endpoints. Production Identity, saved enquiries and browser voice require the configured Netlify backend; copying environment variables alone does not reproduce that runtime locally. Browser tests substitute isolated fixtures for those services.
 
-## Boundaries and data
+```sh
+npm run check
+npm run build
+npm test
+npm run test:backend
+```
 
-This is an academic demonstration. Do not enter real patient information. The **Call 112** shortcut is a real telephone link for emergencies. The simulated hospital call and directions buttons show demo dialogs. Google listings can link to external websites. Discovery and simulations never dial. Authorised phone demos use a single configured test recipient. WhatsApp drafts contain either the homepage link or a fixed sample message. Only the user can send them inside WhatsApp.
+Build before running browser tests: they serve the static export on port 4174. Tests use installed Chrome on Windows; on other platforms, install Chromium with `npx playwright install chromium` if needed. Backend tests use disposable local database/provider fixtures, not real hospital calls.
 
-- `lib/demo.ts` provides fictional facilities, simulated enquiry timelines and display helpers. Kolkata and West Bengal use a separate sample list. Other locations use the Bengaluru fixture. Times, distances and answers in this mode are illustrative.
-- `netlify/functions/demo-events.mts` serves simulated snapshots using server time. Requests contain only a fictional scenario number and optional start and stop timestamps. `lib/updates.ts` checks each response. Missing, malformed, failed or timed-out updates pause the dashboard until the user retries. Cancellation freezes the last received snapshot.
-- `lib/session.ts` saves one draft and the active simulated search in tab session storage. Reloading requests the current snapshot. Starting another search replaces the previous one.
-- `lib/wallet.ts` persists sample cards in IndexedDB for this browser and origin. Anyone with the browser profile can see them. Deleting a card removes the local copy, and clearing site data resets the wallet.
-- `components/Request.tsx` defaults to real discovery. Discovery requests send the location, recognised plan and ownership preference to SETU. Clinical preferences stay local until a signed-in user explicitly saves a practice case. No document or patient name is required.
+## Deployment and configuration
 
-## Discovery
+`npm run build` generates artwork derivatives and exports pages to `out/`. Netlify must deploy that output **alongside the functions** defined in [netlify.toml](netlify.toml). Static hosting alone cannot provide the complete product flow.
 
-`netlify/functions/discovery.mts` handles `/api/discovery`. GET reports whether Maps is configured. POST accepts `suggest` or `search`. Responses are marked private and no-store.
+Configure these server-side values for the intended deployment context:
 
-- With no key, the function searches the saved, partial [insurance directories](research/insurance/README.md) across all seven plans, including when coverage is skipped. It uses PIN, city or district and locality text. A district listing can be far away. No proximity, travel time or current opening status is inferred.
-- To enable Google locally, copy `.env.example` to `.env.local` and set `GOOGLE_MAPS_API_KEY`. In Netlify, set the same variable for Functions and redeploy. Restrict the key to Places API (New), Geocoding API and Routes API, and configure quotas. Never expose it in client code. Live testing requires a configured key. Directory browser tests assume no key.
-- With a key, suggestions and location queries go to Google. The server resolves the location in India, searches for operational hospital listings within 7.5 km and expands to 25 km if fewer than five candidates remain. The provider returns up to 20 places per search by popularity within the radius. SETU checks both the primary hospital category and the institution name to reduce false matches such as individual practices and departments. It checks up to 20 driving routes. The shortlist can miss less prominent or unusually named hospitals. Five-minute travel groups precede name-based category, plan and known ownership preferences. Missing estimates sort last. Unavailable provider searches offer a manual directory retry.
-- Both paths use name-based filters for obviously specialised listings and show at most five candidates. These heuristics can miss facilities. Clinical needs shape the unsent questions in `lib/discovery/enquiry.ts`. They do not establish capability. A directory match is a lead for verification. A different legal operator suffix requires matching the trading name, PIN and numbered street. Without a listed PIN, a match requires the normalized name and address evidence in the same area and state. Bed availability, acceptance, price and eligibility remain unknown.
-- The simulation endpoint stays separate. Never use a directory or Maps phone number to place a demo call.
+| Purpose | Environment variables |
+| --- | --- |
+| Google discovery | `GOOGLE_MAPS_API_KEY` |
+| ElevenLabs | `ELEVENLABS_API_KEY`, `ELEVENLABS_AGENT_ID`, `ELEVENLABS_WEBHOOK_SECRET` |
+| Browser voice | `SETU_BROWSER_VOICE_ENABLED`, `SETU_BROWSER_VOICE_ALLOWED_ORIGINS`, `SETU_BROWSER_VOICE_DAILY_LIMIT` |
+| Telephone switch | `SETU_LIVE_CALLS_ENABLED` — currently `false` |
 
-## Design and animation
+Identity, database access and migrations must also be configured on the Netlify project. Keep allowed origins, callback signing secrets and database context consistent between the public site and previews. Never put credentials in client components or `NEXT_PUBLIC_*` variables. Local tooling, environment files, build output, recordings and transcripts are excluded by `.gitignore`.
 
-The landing page uses fluid gutters and the Figma illustration files. Motion animates the SVG network, response values and document previews. The network is explanatory and runs once per visit or replay. The caregiver timeline loads GSAP and ScrollTrigger near the viewport. Reduced motion keeps the page static.
+See [HANDOFF.md](HANDOFF.md) for another-laptop setup and the established preview workflow. Preview updates are the default for UI review; production publication is a separate action.
 
-The design includes no mobile frames. The implementation uses stacked small-screen forms and a two-column comparison with row headings across both columns. It adds selection checkboxes, a sample coverage shortcut, and emergency access on search screens.
+## Current integration status
+
+- **Public site:** deployed at [setu-care-demo.netlify.app](https://setu-care-demo.netlify.app/).
+- **Browser voice:** production database, agent-access, token-issuance, extraction-configuration and callback checks passed. A full live microphone conversation is a separate end-to-end check and depends on ElevenLabs credits and browser permissions.
+- **WhatsApp mock:** local and hardcoded; spends no messaging or voice credits.
+- **Manual comparison sharing:** implemented through a WhatsApp redirect, not automated delivery.
+- **Exotel telephone calling:** integration code remains in the repository, but calling is switched off.
+- **Automated WhatsApp bot/delivery:** not connected; the current experiences are the local mock and manual sharing.
+
+Older implementation notes describe earlier screens and permission controls. For the current experience, use this README, the code and the deployed application. More detailed references are [voice discovery flow](docs/voice-discovery-flow.md), [browser voice setup](docs/browser-voice-setup.md) and [WhatsApp integration notes](docs/whatsapp.md).
